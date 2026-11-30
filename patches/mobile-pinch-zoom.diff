@@ -1,0 +1,406 @@
+Enable mobile pinch-to-zoom for the editor canvas and file explorer
+
+Replaces the "Disable pinch zooming" viewport meta in both workbench.html
+and workbench-dev.html (user-scalable=yes, maximum-scale=3.0) and adds a
+small zero-dep module (mobilePinchZoom.ts) that applies CSS `zoom` on
+pinch gestures inside `.monaco-editor` and `.explorer-folders-view`, plus
+drag-to-pan while zoomed in. The module is imported and invoked once
+from the existing workbench.ts bundle entry, so no new <script> tag is
+needed.
+
+Fixes #8160
+
+Index: code-server/lib/vscode/src/vs/code/browser/workbench/mobilePinchZoom.ts
+===================================================================
+--- /dev/null
++++ code-server/lib/vscode/src/vs/code/browser/workbench/mobilePinchZoom.ts
+@@ -0,0 +1,338 @@
++// Pinch-to-zoom + drag-to-pan for the Monaco editor canvas and the file
++// explorer on touch devices.
++//
++// Pinch: a two-finger pinch inside the targeted element sets CSS `zoom` on
++// it, scaling layout (font + line positions + gutter + scrollbars) in
++// lock-step. Monaco positions `.view-line` elements absolutely from its own
++// fontSize setting, so a font-size override alone makes lines overlap; CSS
++// `zoom` avoids that by multiplying every dimension Monaco reads.
++//
++// Pan: CSS `zoom` scales container and content together, so Monaco's own
++// scroll math sees no overflow and won't pan. When the editor is zoomed in
++// (zoom > 1), `installPanOnZoomed` takes over single-finger drags past a
++// small threshold and translates the element via CSS `transform`. Taps that
++// stay under the threshold are passed through untouched so Monaco's
++// tap-to-position-cursor still works.
++
++// Zoom bounds. MIN=1 keeps content readable; shrinking below 1x is left
++// to the browser's own pinch gesture so users can still zoom out past
++// native to see more context.
++const MIN_CANVAS_ZOOM = 1.0
++const MAX_CANVAS_ZOOM = 3.0
++const MIN_EXPLORER_ZOOM = 1.0
++const MAX_EXPLORER_ZOOM = 3.0
++
++// Single-finger drag must move at least this many CSS pixels before we
++// treat it as a pan (and start consuming the gesture). Anything shorter
++// falls through to Monaco so tap-to-position-cursor still fires.
++const DRAG_THRESHOLD_PX = 8
++
++// Safety limit for the startup MutationObserver so it can't leak
++// forever if the workbench never appears.
++const READY_WATCH_TIMEOUT_MS = 30000
++
++interface PointLike {
++  clientX: number
++  clientY: number
++}
++
++function dist(a: PointLike, b: PointLike): number {
++  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
++}
++
++function stopEvent(e: Event): void {
++  e.preventDefault()
++  e.stopPropagation()
++  if (e.stopImmediatePropagation) e.stopImmediatePropagation()
++}
++
++// Pick the element the pinch targets. `.closest()` returns the innermost
++// match, so a pinch inside a peek-definition popup / diff hunk zooms the
++// inner editor, not the outer — intended behavior.
++function pickTarget(e: Event, selector: string): HTMLElement | null {
++  const target = e.target as Element | null
++  return target && target.closest ? (target.closest(selector) as HTMLElement | null) : null
++}
++
++function installPinchZoom(selector: string, min: number, max: number): void {
++  let startDist = 0
++  let startZoom = 1
++  let activeEl: HTMLElement | null = null
++
++  function resetState(): void {
++    activeEl = null
++    startDist = 0
++    startZoom = 1
++  }
++
++  document.addEventListener(
++    "touchstart",
++    (e: TouchEvent) => {
++      if (e.touches.length !== 2) return
++      const el = pickTarget(e, selector)
++      if (!el) return
++      startDist = dist(e.touches[0], e.touches[1])
++      startZoom = parseFloat((el.style as any).zoom) || 1
++      activeEl = el
++      // When we start from native zoom, hold off on consuming the
++      // gesture — the user may be pinching OUT, in which case we want
++      // the browser's own page-level pinch to take over. We'll claim
++      // the gesture in touchmove once we see the pinch is expanding.
++      if (startZoom > 1) stopEvent(e)
++    },
++    { capture: true, passive: false },
++  )
++
++  document.addEventListener(
++    "touchmove",
++    (e: TouchEvent) => {
++      if (!activeEl || e.touches.length !== 2) return
++      if (startDist <= 0) {
++        // Degenerate initial grab — can't compute a ratio. Drop state
++        // so the next touchstart gets a clean record.
++        resetState()
++        return
++      }
++      const d = dist(e.touches[0], e.touches[1])
++      const ratio = d / startDist
++      // Pinch-out at native zoom → release the gesture to the browser.
++      if (startZoom <= 1 && ratio < 1) {
++        resetState()
++        return
++      }
++      let z = startZoom * ratio
++      z = Math.max(min, Math.min(max, z))
++      ;(activeEl.style as any).zoom = String(z)
++      // Enable native touch-pan on the zoomed element so the browser
++      // doesn't latch onto a conflicting scroll gesture. Reset when
++      // we drop back to native zoom.
++      if (z > 1) {
++        activeEl.style.touchAction = "none"
++      } else {
++        activeEl.style.touchAction = ""
++      }
++      // When the user pinches back out to 1x, any stale pan translate
++      // would leave the element visually offset forever. Reset it here.
++      if (z <= 1 && activeEl.style.transform) {
++        activeEl.style.transform = ""
++      }
++      stopEvent(e)
++    },
++    { capture: true, passive: false },
++  )
++
++  document.addEventListener(
++    "touchend",
++    () => {
++      if (!activeEl) return
++      // When the pinch ends at or below native zoom, strip our inline
++      // zoom + transform so the element is fully back to natural CSS
++      // state, then nudge Monaco to re-measure. CSS `zoom` changes
++      // don't trigger Monaco's own ResizeObserver, so without this
++      // nudge the scrollbar, minimap and view-lines stay positioned to
++      // the pre-reset layout until a tap or real resize happens.
++      const zEnd = parseFloat((activeEl.style as any).zoom) || 1
++      if (zEnd <= 1) {
++        ;(activeEl.style as any).zoom = ""
++        activeEl.style.transform = ""
++        activeEl.style.touchAction = ""
++        try {
++          window.dispatchEvent(new Event("resize"))
++        } catch {}
++      }
++      resetState()
++    },
++    { capture: true },
++  )
++
++  // OS-level cancels (incoming call, system gesture, long-press menu)
++  // leave touchend un-fired. Reset our state so the next gesture is
++  // clean.
++  document.addEventListener(
++    "touchcancel",
++    () => {
++      resetState()
++    },
++    { capture: true },
++  )
++}
++
++// ---------- drag-to-pan on a zoomed element ----------
++// Single-finger drag on an element whose CSS `zoom` is > 1 translates it
++// via CSS `transform`. We only consume the gesture once movement crosses
++// DRAG_THRESHOLD_PX, so taps under that threshold still reach Monaco for
++// cursor positioning.
++function installPanOnZoomed(selector: string): void {
++  let active = false
++  let dragging = false
++  let el: HTMLElement | null = null
++  let startX = 0
++  let startY = 0
++  let startTx = 0
++  let startTy = 0
++  // Cached bounds and unit factor captured at drag start, so touchmove
++  // doesn't force layout twice per frame via getBoundingClientRect.
++  let cachedMaxX = 0
++  let cachedMaxY = 0
++  let cachedUnitFactor = 1
++
++  function parseTranslate(s: string): { x: number; y: number } {
++    if (!s) return { x: 0, y: 0 }
++    const m = /translate\(\s*(-?\d+(?:\.\d+)?)px,\s*(-?\d+(?:\.\d+)?)px\s*\)/.exec(s)
++    return m ? { x: parseFloat(m[1]), y: parseFloat(m[2]) } : { x: 0, y: 0 }
++  }
++
++  function setTranslate(node: HTMLElement, x: number, y: number): void {
++    node.style.transformOrigin = "0 0"
++    node.style.transform = "translate(" + x + "px, " + y + "px)"
++  }
++
++  // Compute the clamp bounds + unit factor for the current element.
++  // Reference frame: the clip region (editor's parent, which has
++  // overflow:hidden). At zoom z the editor rect grows z× while the
++  // parent stays at its natural size, so screen overflow = rect − parent.
++  //
++  // Unit factor: `transform: translate()` on a CSS-`zoom`-scaled element
++  // is applied in the element's own coordinate space. On Chrome/Blink
++  // that space is pre-zoom (1px of translate renders as z px on screen);
++  // on other engines it is applied post-zoom. We derive the factor
++  // empirically from rect.width ÷ offsetWidth, which equals the active
++  // zoom regardless of engine.
++  function computeBounds(node: HTMLElement): { maxX: number; maxY: number; unit: number } {
++    const rect = node.getBoundingClientRect()
++    const parent = node.parentElement
++    const parentRect = parent ? parent.getBoundingClientRect() : rect
++    const unit = node.offsetWidth > 0 ? rect.width / node.offsetWidth : 1
++    const factor = unit > 0 ? unit : 1
++    return {
++      maxX: Math.max(0, (rect.width - parentRect.width) / factor),
++      maxY: Math.max(0, (rect.height - parentRect.height) / factor),
++      unit: factor,
++    }
++  }
++
++  function clamp(x: number, y: number): { x: number; y: number } {
++    return {
++      x: Math.max(-cachedMaxX, Math.min(0, x)),
++      y: Math.max(-cachedMaxY, Math.min(0, y)),
++    }
++  }
++
++  function resetState(): void {
++    active = false
++    dragging = false
++    el = null
++    startX = startY = startTx = startTy = 0
++    cachedMaxX = cachedMaxY = 0
++    cachedUnitFactor = 1
++  }
++
++  document.addEventListener(
++    "touchstart",
++    (e: TouchEvent) => {
++      if (e.touches.length !== 1) return
++      const target = e.target as Element | null
++      const t = target && target.closest ? (target.closest(selector) as HTMLElement | null) : null
++      if (!t) return
++      const z = parseFloat((t.style as any).zoom) || 1
++      if (z <= 1) return
++      el = t
++      active = true
++      dragging = false
++      const touch = e.touches[0]
++      startX = touch.clientX
++      startY = touch.clientY
++      const tr = parseTranslate(el.style.transform)
++      startTx = tr.x
++      startTy = tr.y
++    },
++    { capture: true, passive: true },
++  )
++
++  document.addEventListener(
++    "touchmove",
++    (e: TouchEvent) => {
++      if (!active || e.touches.length !== 1 || !el) return
++      // Guard: if zoom was stripped mid-gesture (e.g. the pinch
++      // handler reset to 1x), stop consuming the touch.
++      const z = parseFloat((el.style as any).zoom) || 1
++      if (z <= 1) {
++        resetState()
++        return
++      }
++      const touch = e.touches[0]
++      const dx = touch.clientX - startX
++      const dy = touch.clientY - startY
++      if (!dragging) {
++        if (Math.abs(dx) < DRAG_THRESHOLD_PX && Math.abs(dy) < DRAG_THRESHOLD_PX) {
++          return
++        }
++        dragging = true
++        // First time we commit to a drag — capture the bounds once
++        // and reuse them for the rest of the gesture.
++        const b = computeBounds(el)
++        cachedMaxX = b.maxX
++        cachedMaxY = b.maxY
++        cachedUnitFactor = b.unit
++      }
++      e.preventDefault()
++      e.stopPropagation()
++      const c = clamp(startTx + dx / cachedUnitFactor, startTy + dy / cachedUnitFactor)
++      setTranslate(el, c.x, c.y)
++    },
++    { capture: true, passive: false },
++  )
++
++  document.addEventListener(
++    "touchend",
++    () => {
++      if (!active) return
++      resetState()
++    },
++    { capture: true },
++  )
++
++  document.addEventListener(
++    "touchcancel",
++    () => {
++      resetState()
++    },
++    { capture: true },
++  )
++}
++
++// Wait for the Monaco workbench to mount before installing. We observe
++// only `document.body` without subtree first (cheapest path for the
++// common case where the workbench is a direct child) and fall back to
++// a wider watch after a short delay. A hard timeout ensures the
++// observer is always eventually disconnected.
++function onReady(cb: () => void): void {
++  if (document.querySelector(".monaco-workbench")) return cb()
++  let finished = false
++  const finish = (): void => {
++    if (finished) return
++    finished = true
++    obs.disconnect()
++    clearTimeout(timeoutId)
++    cb()
++  }
++  const obs = new MutationObserver(() => {
++    if (document.querySelector(".monaco-workbench")) finish()
++  })
++  const root = document.body || document.documentElement
++  obs.observe(root, { childList: true, subtree: true })
++  const timeoutId = setTimeout(() => {
++    if (!finished) {
++      finished = true
++      obs.disconnect()
++    }
++  }, READY_WATCH_TIMEOUT_MS)
++}
++
++export function init(): void {
++  onReady(() => {
++    installPinchZoom(".monaco-editor", MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM)
++    installPinchZoom(".explorer-folders-view, .explorer-viewlet", MIN_EXPLORER_ZOOM, MAX_EXPLORER_ZOOM)
++    installPanOnZoomed(".monaco-editor")
++  })
++}
+Index: code-server/lib/vscode/src/vs/code/browser/workbench/workbench-dev.html
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/code/browser/workbench/workbench-dev.html
++++ code-server/lib/vscode/src/vs/code/browser/workbench/workbench-dev.html
+@@ -14,8 +14,8 @@
+ 		<link rel="apple-touch-icon" sizes="192x192" href="{{BASE}}/_static/src/browser/media/pwa-icon-192.png" />
+ 		<link rel="apple-touch-icon" sizes="512x512" href="{{BASE}}/_static/src/browser/media/pwa-icon-512.png" />
+ 
+-		<!-- Disable pinch zooming -->
+-		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
++		<!-- Allow pinch zooming on touch devices (handled by mobilePinchZoom.ts for editor/explorer) -->
++		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
+ 
+ 		<!-- Workbench Configuration -->
+ 		<meta id="vscode-workbench-web-configuration" data-settings="{{WORKBENCH_WEB_CONFIGURATION}}">
+Index: code-server/lib/vscode/src/vs/code/browser/workbench/workbench.html
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/code/browser/workbench/workbench.html
++++ code-server/lib/vscode/src/vs/code/browser/workbench/workbench.html
+@@ -14,8 +14,8 @@
+ 		<link rel="apple-touch-icon" sizes="192x192" href="{{BASE}}/_static/src/browser/media/pwa-icon-192.png" />
+ 		<link rel="apple-touch-icon" sizes="512x512" href="{{BASE}}/_static/src/browser/media/pwa-icon-512.png" />
+ 
+-		<!-- Disable pinch zooming -->
+-		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
++		<!-- Allow pinch zooming on touch devices (handled by mobilePinchZoom.ts for editor/explorer) -->
++		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
+ 
+ 		<!-- Workbench Configuration -->
+ 		<meta id="vscode-workbench-web-configuration" data-settings="{{WORKBENCH_WEB_CONFIGURATION}}">
+Index: code-server/lib/vscode/src/vs/code/browser/workbench/workbench.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/code/browser/workbench/workbench.ts
++++ code-server/lib/vscode/src/vs/code/browser/workbench/workbench.ts
+@@ -23,6 +23,7 @@ import { AuthenticationSessionInfo } fro
+ import { extractLocalHostUriMetaDataForPortMapping, TunnelOptions, TunnelCreationOptions } from '../../../platform/tunnel/common/tunnel.js';
+ import type { IURLCallbackProvider } from '../../../workbench/services/url/browser/urlService.js';
+ import { create } from '../../../workbench/workbench.web.main.internal.js';
++import { init as initMobilePinchZoom } from './mobilePinchZoom.js';
+ 
+ interface ISecretStorageCrypto {
+ 	seal(data: string): Promise<string>;
+@@ -598,6 +599,8 @@ class WorkspaceProvider implements IWork
+ 	// eslint-disable-next-line no-restricted-syntax
+ 	mainWindow.document.getElementById('vscode-startup-fallback')?.remove();
+ 
++	initMobilePinchZoom();
++
+ 	// Find config by checking for DOM
+ 	// eslint-disable-next-line no-restricted-syntax
+ 	const configElement = mainWindow.document.getElementById('vscode-workbench-web-configuration');

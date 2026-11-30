@@ -22,6 +22,12 @@ Code v99.99.999
 
 ## Unreleased
 
+### Added
+
+- Two-finger pinch-to-zoom and one-finger drag-to-pan on the editor and side
+  bar panes when code-server is accessed from a touch device, so the UI is
+  usable on phones and tablets without external zoom extensions.
+
 ## [4.146.0](https://github.com/coder/code-server/releases/tag/v4.146.0) - 2026-11-20
 
 Code v1.146.0
