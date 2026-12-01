@@ -22,6 +22,11 @@ Code v99.99.999
 
 ## Unreleased
 
+### Added
+
+- Set `--mcp-oauth-redirect-uri` to use a self-hosted redirect endpoint for MCP
+  OAuth authorization code flows.
+
 ### Fixed
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on
