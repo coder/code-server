@@ -22,6 +22,15 @@ Code v99.99.999
 
 ## Unreleased
 
+### Added
+
+- On-demand on-screen keyboard for the Monaco editor on touch devices. The
+  editor starts in a read mode where taps scroll and position the caret
+  without summoning the OS keyboard; a double-tap inside the editor opts
+  into typing mode, and a tap outside the editor (or the OS reporting the
+  keyboard dismissed) exits back to read mode. Makes code-server practical
+  to use as an actual editor on a phone instead of just as a viewer.
+
 ## [4.146.0](https://github.com/coder/code-server/releases/tag/v4.146.0) - 2026-11-20
 
 Code v1.146.0
