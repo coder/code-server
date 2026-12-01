@@ -47,6 +47,7 @@ export interface UserProvidedCodeArgs {
   "show-versions"?: boolean
   category?: string
   "github-auth"?: string
+  "mcp-oauth-redirect-uri"?: string
   "enable-remote-storage"?: boolean
   "disable-update-check"?: boolean
   "disable-file-downloads"?: boolean
@@ -281,6 +282,10 @@ export const options: Options<Required<UserProvidedArgs>> = {
   "github-auth": {
     type: "string",
     description: "GitHub authentication token (can only be passed in via $GITHUB_TOKEN or the config file).",
+  },
+  "mcp-oauth-redirect-uri": {
+    type: "string",
+    description: "Use this redirect URI for MCP OAuth authorization code flows.",
   },
   "enable-remote-storage": {
     type: "boolean",
@@ -564,6 +569,24 @@ export interface DefaultedArgs extends ConfigArgs {
   _: string[]
 }
 
+function validateMcpOAuthRedirectUri(value: unknown): void {
+  if (value === undefined) {
+    return
+  }
+
+  const url = typeof value === "string" ? URL.parse(value) : null
+  if (
+    typeof value !== "string" ||
+    !url ||
+    !/^https?:\/\/[^/]/i.test(value) ||
+    /[\s#\\]/.test(value) ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error("--mcp-oauth-redirect-uri must be an absolute HTTP or HTTPS URL without credentials or a fragment")
+  }
+}
+
 /**
  * Take CLI and config arguments (optional) and return a single set of arguments
  * with the defaults set. Arguments from the CLI are prioritized over config
@@ -571,6 +594,8 @@ export interface DefaultedArgs extends ConfigArgs {
  */
 export async function setDefaults(cliArgs: UserProvidedArgs, configArgs?: ConfigArgs): Promise<DefaultedArgs> {
   const args = Object.assign({}, configArgs || {}, cliArgs)
+
+  validateMcpOAuthRedirectUri(args["mcp-oauth-redirect-uri"])
 
   if (!args["user-data-dir"]) {
     args["user-data-dir"] = paths.data
@@ -1014,7 +1039,7 @@ export const parseVscodeOptions = (entries: string[]): Record<string, string | b
 export const toCodeArgs = async (args: DefaultedArgs): Promise<CodeArgs> => {
   // The passthrough option is ours; VS Code has no idea what it is.
   const { "vscode-option": vscodeOptions, ...rest } = args
-  return {
+  const codeArgs = {
     ...rest,
     /** Type casting. */
     help: !!args.help,
@@ -1023,5 +1048,7 @@ export const toCodeArgs = async (args: DefaultedArgs): Promise<CodeArgs> => {
     log: args.log ? [args.log] : undefined,
     // Last, so that reaching an option code-server does model still works.
     ...parseVscodeOptions(vscodeOptions ?? []),
-  } as CodeArgs
+  }
+  validateMcpOAuthRedirectUri(codeArgs["mcp-oauth-redirect-uri"])
+  return codeArgs as CodeArgs
 }
