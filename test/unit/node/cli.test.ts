@@ -402,6 +402,17 @@ describe("parser", () => {
     })
   })
 
+  it("should resolve the app-icon path", async () => {
+    expect(parse(["--app-icon", "icon.svg"])).toEqual({ "app-icon": path.resolve("icon.svg") })
+  })
+
+  it("should reject an app-icon that is not a PNG or SVG", async () => {
+    await expect(setDefaults(parse(["--app-icon", "icon.ico"]))).rejects.toThrow(
+      "--app-icon must be a .png or .svg file.",
+    )
+    await expect(setDefaults(parse(["--app-icon", "ICON.PNG"]))).resolves.toBeTruthy()
+  })
+
   it("should use env var github token", async () => {
     process.env.GITHUB_TOKEN = "ga-foo"
     const args = parse([])

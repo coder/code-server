@@ -29,6 +29,7 @@ description: "A comprehensive guide for developers to securely access and expose
   - [Preflight requests](#preflight-requests)
 - [Internationalization and customization](#internationalization-and-customization)
   - [Available keys and placeholders](#available-keys-and-placeholders)
+  - [App icon](#app-icon)
   - [Legacy flag](#legacy-flag)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
@@ -531,6 +532,26 @@ want to change the name, you can either:
 
 1. Set `--app-name` (potentially alongside `--i18n`)
 2. Use `--i18n` and hardcode the name in your strings
+
+### App icon
+
+The `--app-icon` flag replaces the code-server logo with a PNG or SVG file. The
+icon is used as the favicon of every page and as the icon of the installed PWA:
+
+```shell
+code-server --app-name "My Editor" --app-icon ~/.config/code-server/icon.svg
+```
+
+Or in the config file:
+
+```yaml
+app-name: My Editor
+app-icon: /home/coder/.config/code-server/icon.svg
+```
+
+For the PWA to be installable, use an SVG or a PNG of at least 144x144 pixels.
+iOS does not use SVG files for home screen icons, so use a PNG of 180x180 pixels
+or larger if you add code-server to an iPhone or iPad home screen.
 
 ### Legacy flag
 

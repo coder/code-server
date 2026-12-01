@@ -7,6 +7,7 @@ import * as net from "net"
 import * as os from "os"
 import * as path from "path"
 import { logError } from "../../common/util"
+import { appIconManifestEntry } from "../appIcon"
 import { CodeArgs, toCodeArgs } from "../cli"
 import { isDevMode, vsRootPath } from "../constants"
 import { authenticated, ensureAuthenticated, ensureOrigin, redirect, replaceTemplates, self } from "../http"
@@ -172,6 +173,28 @@ router.get("/", ensureVSCodeLoaded, async (req, res, next) => {
 })
 
 router.get("/manifest.json", async (req, res) => {
+  const appIcon = req.args["app-icon"]
+  // A custom icon gets no maskable variant: browsers crop maskable icons to a
+  // shape, which would clip an icon that was not drawn for it.
+  const icons = appIcon
+    ? [await appIconManifestEntry(appIcon, "{{BASE}}/_static/src/browser/media/pwa-icon-512.png")]
+    : [192, 512]
+        .map((size) => [
+          {
+            src: `{{BASE}}/_static/src/browser/media/pwa-icon-${size}.png`,
+            type: "image/png",
+            sizes: `${size}x${size}`,
+            purpose: "any",
+          },
+          {
+            src: `{{BASE}}/_static/src/browser/media/pwa-icon-maskable-${size}.png`,
+            type: "image/png",
+            sizes: `${size}x${size}`,
+            purpose: "maskable",
+          },
+        ])
+        .flat()
+
   res.writeHead(200, { "Content-Type": "application/manifest+json" })
 
   res.end(
@@ -185,22 +208,7 @@ router.get("/manifest.json", async (req, res) => {
           display: "fullscreen",
           display_override: ["window-controls-overlay"],
           description: "Run Code on a remote server.",
-          icons: [192, 512]
-            .map((size) => [
-              {
-                src: `{{BASE}}/_static/src/browser/media/pwa-icon-${size}.png`,
-                type: "image/png",
-                sizes: `${size}x${size}`,
-                purpose: "any",
-              },
-              {
-                src: `{{BASE}}/_static/src/browser/media/pwa-icon-maskable-${size}.png`,
-                type: "image/png",
-                sizes: `${size}x${size}`,
-                purpose: "maskable",
-              },
-            ])
-            .flat(),
+          icons,
         },
         null,
         2,

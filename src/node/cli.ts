@@ -99,6 +99,7 @@ export interface UserProvidedArgs extends UserProvidedCodeArgs {
   "ignore-last-opened"?: boolean
   verbose?: boolean
   "app-name"?: string
+  "app-icon"?: string
   "welcome-text"?: string
   "abs-proxy-base-path"?: string
   i18n?: string
@@ -325,6 +326,11 @@ export const options: Options<Required<UserProvidedArgs>> = {
     short: "an",
     description:
       "Will replace the {{app}} placeholder in any strings, which by default includes the title bar and welcome message",
+  },
+  "app-icon": {
+    type: "string",
+    path: true,
+    description: "Path to a PNG or SVG file to use as the favicon and PWA icon in place of the code-server logo.",
   },
   "welcome-text": {
     type: "string",
@@ -731,6 +737,10 @@ export async function setDefaults(cliArgs: UserProvidedArgs, configArgs?: Config
   args["proxy-domain"] = finalProxies
 
   args["app-name"] ??= process.env.CODE_SERVER_APP_NAME || "code-server"
+
+  if (args["app-icon"] && ![".png", ".svg"].includes(path.extname(args["app-icon"]).toLowerCase())) {
+    throw new Error("--app-icon must be a .png or .svg file.")
+  }
 
   args._ = getResolvedPathsFromArgs(args)
 

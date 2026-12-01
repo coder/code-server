@@ -22,6 +22,11 @@ Code v99.99.999
 
 ## Unreleased
 
+### Added
+
+- New flag `--app-icon` that sets the favicon and PWA icon from a PNG or SVG
+  file, so an instance renamed with `--app-name` can show a matching icon.
+
 ## [4.146.0](https://github.com/coder/code-server/releases/tag/v4.146.0) - 2026-11-20
 
 Code v1.146.0
