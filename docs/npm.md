@@ -6,6 +6,7 @@
 - [Node.js version](#nodejs-version)
 - [Ubuntu, Debian](#ubuntu-debian)
 - [Fedora, CentOS, RHEL](#fedora-centos-rhel)
+- [SLES and openSUSE](#sles-and-opensuse)
 - [Alpine](#alpine)
 - [macOS](#macos)
 - [FreeBSD](#freebsd)
@@ -56,6 +57,19 @@ sudo yum groupinstall -y 'Development Tools'
 sudo yum config-manager --set-enabled PowerTools # unnecessary on CentOS 7
 sudo yum install -y python2
 npm config set python python2
+```
+
+Proceed to [installing](#installing)
+
+## SLES and openSUSE
+
+```bash
+sudo zypper install -y \
+  gcc \
+  gcc-c++ \
+  make \
+  pkg-config \
+  python3
 ```
 
 Proceed to [installing](#installing)
