@@ -197,8 +197,8 @@ importers:
         specifier: ^0.1.2
         version: 0.1.2
       i18next:
-        specifier: ^26.3.1
-        version: 26.7.2(typescript@5.9.3)
+        specifier: ^27.2.7
+        version: 27.2.7(typescript@5.9.3)
       js-yaml:
         specifier: ^5.2.3
         version: 5.5.0
@@ -1424,8 +1424,9 @@ packages:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
 
-  i18next@26.7.2:
-    resolution: {integrity: sha512-RsOY3BeaCDdkk52NeJSFAXELQ2rQXBO/tOub6L8ue2ICPfR/FRDWDOfEDg4xMPd1SqO5goVYQ6i72qWEUB/PPw==}
+  i18next@27.2.7:
+    resolution: {integrity: sha512-q3XlM8YSo6Nmomd+MQ4JPGJGvhgHwfCRXNeFrM8l0F4TuIuoJBqhCxQrdGDHNMjObRuw5O0ReuU968ZeMVlfnw==}
+    engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
     peerDependenciesMeta:
@@ -3547,7 +3548,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  i18next@26.7.2(typescript@5.9.3):
+  i18next@27.2.7(typescript@5.9.3):
     optionalDependencies:
       typescript: 5.9.3
 
