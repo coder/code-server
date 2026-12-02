@@ -22,6 +22,33 @@ Code v99.99.999
 
 ## Unreleased
 
+Code v1.149.0
+
+### Added
+
+- New flag `--cookie-max-age-seconds` that allows persisting the cookie beyond a
+  single session.
+
+### Changed
+
+- Update to Code 1.149.0
+- Paths proxied through the path proxy (`/proxy/{port number}/{path}`) will now
+  be normalized before being proxied to the application on that port.
+- When opening a file from an external command line, code-server looks for an
+  existing window that has a folder open which contains that file and opens it
+  there. If no windows contain the file it would error. Now, before erroring
+  code-server will first check if there is a window open that has no folder
+  open, and use that window as a fallback to open the file.
+
+### Fixed
+
+- Fix a race when opening a remote workspace for the first time that caused the
+  file explorer to be empty.
+- Quoted hosts in the `Forwarded` header will now work.
+- Fix a race that could cause code-server to think it was inactive despite
+  having web sockets actively connected. This affected both the sentinel file
+  and the idle timeout.
+
 ## [4.146.0](https://github.com/coder/code-server/releases/tag/v4.146.0) - 2026-11-20
 
 Code v1.146.0
