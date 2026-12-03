@@ -61,6 +61,12 @@ install the following dependencies:
 sudo apt-get install build-essential g++ libx11-dev libxkbfile-dev libsecret-1-dev libkrb5-dev python-is-python3
 ```
 
+On SLES and openSUSE:
+
+```shell
+sudo zypper install gcc gcc-c++ make libX11-devel libxkbfile-devel libsecret-devel krb5-devel python3
+```
+
 These are required by Code. See [their Wiki](https://github.com/microsoft/vscode/wiki/How-to-Contribute#prerequisites)
 for more information.
 
