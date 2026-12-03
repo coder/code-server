@@ -272,6 +272,16 @@ describe("parser", () => {
     expect(() => parse(["--log", "invalid"])).toThrowError(/--log valid values: \[trace, debug, info, warn, error\]/)
   })
 
+  it("should parse cookie-max-age-seconds and reject non-positive values", () => {
+    expect(parse(["--cookie-max-age-seconds", "3600"])).toEqual({ "cookie-max-age-seconds": 3600 })
+    expect(() => parse(["--cookie-max-age-seconds", "0"])).toThrowError(
+      /--cookie-max-age-seconds must be a positive number/,
+    )
+    expect(() => parse(["--cookie-max-age-seconds=abc"])).toThrowError(
+      /--cookie-max-age-seconds must be a positive number/,
+    )
+  })
+
   it("should error if idle-timeout-seconds is too low", () => {
     expect(() => parse(["--idle-timeout-seconds=60"])).toThrowError(
       /--idle-timeout-seconds must be greater than 60 seconds/,
