@@ -1,4 +1,5 @@
 import * as express from "express"
+import * as http from "http"
 import { HttpCode } from "../../../src/common/http"
 import { wss, Router as WsRouter } from "../../../src/node/wsRouter"
 import { mockLogger } from "../../utils/helpers"
@@ -270,6 +271,61 @@ describe("proxy", () => {
       await resp.text()
       expect(spy).toHaveBeenCalledTimes(1)
       expect(spy).toHaveBeenCalledWith([test.expected, test.query])
+    }
+  })
+
+  // Send the path exactly as given; fetch() would normalize it client-side.
+  const rawGet = (server: httpserver.HttpServer, path: string): Promise<number> => {
+    return new Promise((resolve, reject) => {
+      const req = http.request({ host: "127.0.0.1", port: server.port(), path, method: "GET" }, (res) => {
+        res.resume()
+        res.on("end", () => resolve(res.statusCode || 0))
+      })
+      req.on("error", reject)
+      req.end()
+    })
+  }
+
+  it("should normalize the proxied path", async () => {
+    const spy = jest.fn()
+    e.get(/.*/, (req, res) => {
+      spy(req.originalUrl)
+      res.end()
+    })
+    codeServer = await integration.setup(["--auth=none"], "")
+    for (const test of [
+      { path: `${proxyPath}/foo`, expected: "/wsup/foo" },
+      { path: `${proxyPath}/a/../b`, expected: "/wsup/b" },
+      { path: `${proxyPath}/../../x`, expected: "/x" },
+      { path: `${proxyPath}/%2e%2e/%2E%2e/x`, expected: "/x" },
+      { path: `${proxyPath}/.%2e/x`, expected: "/x" },
+      { path: `${proxyPath}/a/b/../../../../x`, expected: "/x" },
+      { path: `${proxyPath}/../x?q=../y&z=%2e%2e`, expected: "/x?q=../y&z=%2e%2e" },
+      { path: `${proxyPath}/a%20b/%E3%81%BB`, expected: "/wsup/a%20b/%E3%81%BB" },
+      { path: `${proxyPath}/..%2f..%2fx`, expected: "/wsup/..%2f..%2fx" },
+    ]) {
+      spy.mockClear()
+      expect(await rawGet(codeServer, test.path)).toBe(200)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(spy).toHaveBeenCalledWith(test.expected)
+    }
+  })
+
+  it("should not allow escaping the absproxy base path", async () => {
+    const spy = jest.fn()
+    e.get(/.*/, (req, res) => {
+      spy(req.originalUrl)
+      res.end()
+    })
+    codeServer = await integration.setup(["--auth=none", "--abs-proxy-base-path=/codeserver/app1"], "")
+
+    expect(await rawGet(codeServer, `${absProxyPath}/a/../b`)).toBe(200)
+    expect(spy).toHaveBeenCalledWith(`/codeserver/app1${absProxyPath}/b`)
+
+    for (const path of [`${absProxyPath}/${"../".repeat(8)}x`, `${absProxyPath}/${"%2e%2e/".repeat(8)}x`]) {
+      spy.mockClear()
+      expect(await rawGet(codeServer, path)).toBe(400)
+      expect(spy).not.toHaveBeenCalled()
     }
   })
 

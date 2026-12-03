@@ -1,5 +1,4 @@
 import { Request, Response } from "express"
-import * as path from "path"
 import { HttpCode, HttpError } from "../../common/http"
 import { ensureProxyEnabled, authenticated, ensureAuthenticated, ensureOrigin, redirect, self } from "../http"
 import { proxy as _proxy } from "../proxy"
@@ -18,15 +17,19 @@ const getProxyTarget = (
   if (isNaN(port)) {
     throw new HttpError("Invalid port", HttpCode.BadRequest)
   }
-  // Split off the query string before normalizing so traversal sequences in
-  // the path cannot be used to escape the intended proxy root (CWE-22), while
-  // leaving the query string untouched.
-  const rest = req.originalUrl.slice(base.length)
-  const queryIndex = rest.indexOf("?")
-  const pathname = queryIndex === -1 ? rest : rest.slice(0, queryIndex)
-  const search = queryIndex === -1 ? "" : rest.slice(queryIndex)
-  const normalizedPath = path.posix.normalize(`/${pathname}`)
-  return `http://0.0.0.0:${port}${opts?.proxyBasePath || ""}${normalizedPath}${search}`
+  const basePath = (opts?.proxyBasePath || "").replace(/\/+$/, "")
+  // Parsing resolves dot segments (including encoded ones like %2e%2e) so the
+  // upstream receives a normalized path. The query string is left untouched.
+  const target = URL.parse(`http://0.0.0.0:${port}${basePath}/${req.originalUrl.slice(base.length)}`)
+  if (!target) {
+    throw new HttpError("Invalid path", HttpCode.BadRequest)
+  }
+  // Resolving dot segments can still climb out of the configured base path, so
+  // make sure the result stays inside it.
+  if (basePath && target.pathname !== basePath && !target.pathname.startsWith(`${basePath}/`)) {
+    throw new HttpError("Invalid path", HttpCode.BadRequest)
+  }
+  return target.toString()
 }
 
 export async function proxy(
