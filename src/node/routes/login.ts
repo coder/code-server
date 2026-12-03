@@ -95,7 +95,7 @@ router.post<{}, string, { password?: string; base?: string } | undefined, { to?:
       // obfuscation purposes (and as a side effect it handles escaping).
       // The max age is only set here, not in getCookieOptions, because those
       // options are also used to clear the cookie on logout.
-      const maxAge = req.args["cookie-max-age"]
+      const maxAge = req.args["cookie-max-age-seconds"]
       res.cookie(req.cookieSessionName, hashedPassword, {
         ...getCookieOptions(req),
         ...(maxAge ? { maxAge: maxAge * 1000 } : {}),

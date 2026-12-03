@@ -101,7 +101,7 @@ describe("login", () => {
       expect(htmlContent).toContain("Incorrect password")
     })
 
-    it("should set a session cookie without --cookie-max-age", async () => {
+    it("should set a session cookie without --cookie-max-age-seconds", async () => {
       const resp = await codeServer().fetch("/login", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -113,10 +113,10 @@ describe("login", () => {
       expect(cookie).not.toMatch(/Max-Age|Expires/i)
     })
 
-    it("should set Max-Age on the login cookie with --cookie-max-age", async () => {
+    it("should set Max-Age on the login cookie with --cookie-max-age-seconds", async () => {
       await codeServer().dispose()
       process.env.PASSWORD = "test"
-      _codeServer = await integration.setup(["--auth=password", "--cookie-max-age=3600"], "")
+      _codeServer = await integration.setup(["--auth=password", "--cookie-max-age-seconds=3600"], "")
       const resp = await codeServer().fetch("/login", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
