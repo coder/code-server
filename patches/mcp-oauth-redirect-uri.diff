@@ -1,0 +1,333 @@
+Allow code-server to configure the MCP OAuth redirect URI
+
+Use the configured URI for OAuth client registration, authorization, and token
+exchange in the workbench-hosted authorization code flow. The configured endpoint
+relays the OAuth response to the callback URL already carried in state.
+
+Start code-server with --mcp-oauth-redirect-uri pointing to a redirect endpoint
+you operate, then connect to an MCP server that requires OAuth. The authorization
+server should send the browser to the configured endpoint, which should forward
+the browser to the code-server callback to complete sign-in.
+
+Index: code-server/lib/vscode/src/vs/base/common/oauth.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/base/common/oauth.ts
++++ code-server/lib/vscode/src/vs/base/common/oauth.ts
+@@ -944,7 +944,9 @@ const grantTypesSupported = ['authorizat
+  * the spec and require an exact match.
+  */
+ export const DEFAULT_AUTH_FLOW_PORT = 33418;
+-export async function fetchDynamicRegistration(serverMetadata: IAuthorizationServerMetadata, clientName: string, scopes?: string[]): Promise<IAuthorizationDynamicClientRegistrationResponse> {
++export const DEFAULT_AUTH_REDIRECT_URI = 'https://vscode.dev/redirect';
++
++export async function fetchDynamicRegistration(serverMetadata: IAuthorizationServerMetadata, clientName: string, scopes?: string[], redirectUri?: string): Promise<IAuthorizationDynamicClientRegistrationResponse> {
+ 	if (!serverMetadata.registration_endpoint) {
+ 		throw new Error('Server does not support dynamic registration');
+ 	}
+@@ -956,9 +958,9 @@ export async function fetchDynamicRegist
+ 			? serverMetadata.grant_types_supported.filter(gt => grantTypesSupported.includes(gt))
+ 			: grantTypesSupported,
+ 		response_types: ['code'],
+-		redirect_uris: [
++		redirect_uris: redirectUri ? [redirectUri] : [
+ 			'https://insiders.vscode.dev/redirect',
+-			'https://vscode.dev/redirect',
++			DEFAULT_AUTH_REDIRECT_URI,
+ 			'http://127.0.0.1/',
+ 			// Added these for any server that might do
+ 			// only exact match on the redirect URI even
+@@ -968,7 +970,7 @@ export async function fetchDynamicRegist
+ 		],
+ 		scope: scopes?.join(AUTH_SCOPE_SEPARATOR),
+ 		token_endpoint_auth_method: 'none',
+-		application_type: 'native'
++		application_type: redirectUri ? 'web' : 'native'
+ 	};
+ 
+ 	const response = await fetch(serverMetadata.registration_endpoint, {
+Index: code-server/lib/vscode/src/vs/base/common/product.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/base/common/product.ts
++++ code-server/lib/vscode/src/vs/base/common/product.ts
+@@ -280,6 +280,7 @@ export interface IProductConfiguration {
+ 	readonly linkProtectionTrustedDomains?: readonly string[];
+ 
+ 	readonly authClientIdMetadataUrl?: string;
++	readonly mcpOAuthRedirectUri?: string;
+ 
+ 	readonly 'configurationSync.store'?: ConfigurationSyncStore;
+ 
+Index: code-server/lib/vscode/src/vs/base/test/common/oauth.test.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/base/test/common/oauth.test.ts
++++ code-server/lib/vscode/src/vs/base/test/common/oauth.test.ts
+@@ -497,6 +497,22 @@ suite('OAuth', () => {
+ 			assert.deepStrictEqual(result, mockResponse);
+ 		});
+ 
++		test('fetchDynamicRegistration registers the configured redirect URI', async () => {
++			const redirectUri = 'https://ide.example.com/oauth/redirect?tenant=one%20two';
++			fetchStub.resolves(new Response(JSON.stringify({ client_id: 'generated-client-id' })));
++
++			await fetchDynamicRegistration({
++				issuer: 'https://auth.example.com',
++				registration_endpoint: 'https://auth.example.com/register',
++				response_types_supported: ['code']
++			}, 'Test Client', ['read'], redirectUri);
++
++			const requestBody = JSON.parse(fetchStub.firstCall.args[1].body as string);
++			assert.deepStrictEqual(requestBody.redirect_uris, [redirectUri]);
++			assert.strictEqual(requestBody.application_type, 'web');
++			assert.strictEqual(requestBody.scope, 'read');
++		});
++
+ 		test('fetchDynamicRegistration should throw error on non-OK response', async () => {
+ 			fetchStub.resolves({
+ 				ok: false,
+Index: code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
++++ code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
+@@ -83,6 +83,7 @@ export const serverOptions: OptionDescri
+ 
+ 	'enable-sync': { type: 'boolean' },
+ 	'github-auth': { type: 'string' },
++	'mcp-oauth-redirect-uri': { type: 'string' },
+ 	'use-test-resolver': { type: 'boolean' },
+ 
+ 	/* ----- extension management ----- */
+@@ -231,6 +232,7 @@ export interface ServerParsedArgs {
+ 
+ 	'enable-sync'?: boolean;
+ 	'github-auth'?: string;
++	'mcp-oauth-redirect-uri'?: string;
+ 	'use-test-resolver'?: boolean;
+ 
+ 	/* ----- extension management ----- */
+Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/server/node/webClientServer.ts
++++ code-server/lib/vscode/src/vs/server/node/webClientServer.ts
+@@ -422,6 +422,7 @@ export class WebClientServer {
+ 			},
+ 			enableTelemetry: this._productService.enableTelemetry,
+ 			telemetryEndpoint: this._productService.telemetryEndpoint,
++			mcpOAuthRedirectUri: this._environmentService.args['mcp-oauth-redirect-uri'],
+ 			embedderIdentifier: 'server-distro',
+ 			voiceWsUrl: this._productService.voiceWsUrl,
+ 			extensionsGallery: this._productService.extensionsGallery,
+Index: code-server/lib/vscode/src/vs/workbench/api/browser/mainThreadAuthentication.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/workbench/api/browser/mainThreadAuthentication.ts
++++ code-server/lib/vscode/src/vs/workbench/api/browser/mainThreadAuthentication.ts
+@@ -26,7 +26,7 @@ import { ExtensionHostKind } from '../..
+ import { Dto, Proxied } from '../../services/extensions/common/proxyIdentifier.js';
+ import { IURLService } from '../../../platform/url/common/url.js';
+ import { DeferredPromise, raceTimeout } from '../../../base/common/async.js';
+-import { fetchAuthorizationServerMetadata, IAuthorizationTokenResponse } from '../../../base/common/oauth.js';
++import { DEFAULT_AUTH_FLOW_PORT, DEFAULT_AUTH_REDIRECT_URI, fetchAuthorizationServerMetadata, IAuthorizationTokenResponse } from '../../../base/common/oauth.js';
+ import { IDynamicAuthenticationProviderStorageService } from '../../services/authentication/common/dynamicAuthenticationProviderStorage.js';
+ import { IClipboardService } from '../../../platform/clipboard/common/clipboardService.js';
+ import { IQuickInputService } from '../../../platform/quickinput/common/quickInput.js';
+@@ -190,7 +190,8 @@ export class MainThreadAuthentication ex
+ 					initialTokens = await this.dynamicAuthProviderStorageService.getSessionsForDynamicAuthProvider(authProviderId, clientId);
+ 					// If we don't already have a client id, check if the server supports the Client Id Metadata flow (see docs on the property)
+ 					// and add the "client id" if so.
+-				} else if (serverMetadata.client_id_metadata_document_supported) {
++				} else if (serverMetadata.client_id_metadata_document_supported && !this.productService.mcpOAuthRedirectUri) {
++					// The public metadata document only advertises the default redirect URIs.
+ 					clientId = this.productService.authClientIdMetadataUrl;
+ 				}
+ 				return await this._proxy.$registerDynamicAuthProvider(
+@@ -650,19 +651,22 @@ export class MainThreadAuthentication ex
+ 	}
+ 
+ 	async $promptForClientRegistration(authorizationServerUrl: string): Promise<{ clientId: string; clientSecret?: string } | undefined> {
+-		const redirectUrls = 'http://127.0.0.1:33418\nhttps://vscode.dev/redirect';
++		const redirectUris = this.productService.mcpOAuthRedirectUri ? [this.productService.mcpOAuthRedirectUri] : [
++			`http://127.0.0.1:${DEFAULT_AUTH_FLOW_PORT}`,
++			DEFAULT_AUTH_REDIRECT_URI
++		];
+ 
+ 		// Show modal dialog first to explain the situation and get user consent
+ 		const result = await this.dialogService.prompt({
+ 			type: Severity.Info,
+ 			message: nls.localize('dcrNotSupported', "Dynamic Client Registration not supported"),
+-			detail: nls.localize('dcrNotSupportedDetail', "The authorization server '{0}' does not support automatic client registration. Do you want to proceed by manually providing a client registration (client ID)?\n\nNote: When registering your OAuth application, make sure to include these redirect URIs:\n{1}", authorizationServerUrl, redirectUrls),
++			detail: nls.localize('dcrNotSupportedDetail', "The authorization server '{0}' does not support automatic client registration. Do you want to proceed by manually providing a client registration (client ID)?\n\nNote: When registering your OAuth application, make sure to include these redirect URIs:\n{1}", authorizationServerUrl, redirectUris.join('\n')),
+ 			buttons: [
+ 				{
+ 					label: nls.localize('dcrCopyUrlsAndProceed', "Copy URIs & Proceed"),
+ 					run: async () => {
+ 						try {
+-							await this.clipboardService.writeText(redirectUrls);
++							await this.clipboardService.writeText(redirectUris.join('\n'));
+ 						} catch (error) {
+ 							this.notificationService.error(nls.localize('dcrFailedToCopy', "Failed to copy redirect URIs to clipboard."));
+ 						}
+@@ -684,7 +688,7 @@ export class MainThreadAuthentication ex
+ 
+ 		const clientId = await this.quickInputService.input({
+ 			title: sharedTitle,
+-			prompt: nls.localize('clientIdPrompt', "Enter an existing client ID that has been registered with the following redirect URIs: http://127.0.0.1:33418, https://vscode.dev/redirect"),
++			prompt: nls.localize('clientIdPrompt', "Enter an existing client ID that has been registered with the following redirect URIs: {0}", redirectUris.join(', ')),
+ 			placeHolder: nls.localize('clientIdPlaceholder', "OAuth client ID (azye39d...)"),
+ 			ignoreFocusLost: true,
+ 			validateInput: async (value: string) => {
+Index: code-server/lib/vscode/src/vs/workbench/api/common/extHostAuthentication.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/workbench/api/common/extHostAuthentication.ts
++++ code-server/lib/vscode/src/vs/workbench/api/common/extHostAuthentication.ts
+@@ -14,7 +14,7 @@ import { getAuthenticationSessionRequest
+ import { createDecorator } from '../../../platform/instantiation/common/instantiation.js';
+ import { IExtHostRpcService } from './extHostRpcService.js';
+ import { URI, UriComponents } from '../../../base/common/uri.js';
+-import { AuthorizationErrorType, fetchDynamicRegistration, getClaimsFromJWT, IAuthorizationJWTClaims, IAuthorizationProtectedResourceMetadata, IAuthorizationServerMetadata, IAuthorizationTokenResponse, isAuthorizationErrorResponse, isAuthorizationTokenResponse } from '../../../base/common/oauth.js';
++import { AuthorizationErrorType, DEFAULT_AUTH_REDIRECT_URI, fetchDynamicRegistration, getClaimsFromJWT, IAuthorizationJWTClaims, IAuthorizationProtectedResourceMetadata, IAuthorizationServerMetadata, IAuthorizationTokenResponse, isAuthorizationErrorResponse, isAuthorizationTokenResponse } from '../../../base/common/oauth.js';
+ import { IExtHostWindow } from './extHostWindow.js';
+ import { IExtHostInitDataService } from './extHostInitDataService.js';
+ import { ILogger, ILoggerService, ILogService } from '../../../platform/log/common/log.js';
+@@ -286,7 +286,7 @@ export class ExtHostAuthentication imple
+ 			const authorizationServer = URI.revive(authorizationServerComponents);
+ 			if (serverMetadata.registration_endpoint) {
+ 				try {
+-					const registration = await fetchDynamicRegistration(serverMetadata, this._initData.environment.appName, resourceMetadata?.scopes_supported);
++					const registration = await fetchDynamicRegistration(serverMetadata, this._initData.environment.appName, resourceMetadata?.scopes_supported, this._initData.environment.mcpOAuthRedirectUri);
+ 					clientId = registration.client_id;
+ 					clientSecret = registration.client_secret;
+ 				} catch (err) {
+@@ -750,7 +750,7 @@ export class DynamicAuthProvider impleme
+ 		}
+ 
+ 		// Use a redirect URI that matches what was registered during dynamic registration
+-		const redirectUri = 'https://vscode.dev/redirect';
++		const redirectUri = this._initData.environment.mcpOAuthRedirectUri ?? DEFAULT_AUTH_REDIRECT_URI;
+ 		authorizationUrl.searchParams.append('redirect_uri', redirectUri);
+ 
+ 		const promise = this.waitForAuthorizationCode(callbackUri);
+@@ -934,7 +934,7 @@ export class DynamicAuthProvider impleme
+ 
+ 	protected async _generateNewClientId(): Promise<void> {
+ 		try {
+-			const registration = await fetchDynamicRegistration(this._serverMetadata, this._initData.environment.appName, this._resourceMetadata?.scopes_supported);
++			const registration = await fetchDynamicRegistration(this._serverMetadata, this._initData.environment.appName, this._resourceMetadata?.scopes_supported, this._initData.environment.mcpOAuthRedirectUri);
+ 			this._clientId = registration.client_id;
+ 			this._clientSecret = registration.client_secret;
+ 			this._onDidChangeClientId.fire();
+Index: code-server/lib/vscode/src/vs/workbench/api/test/browser/extHostAuthentication.test.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/workbench/api/test/browser/extHostAuthentication.test.ts
++++ code-server/lib/vscode/src/vs/workbench/api/test/browser/extHostAuthentication.test.ts
+@@ -120,6 +120,8 @@ suite('DynamicAuthProvider', () => {
+ 		readonly providerId?: string;
+ 		readonly fetcher?: typeof fetch;
+ 		readonly onDidOpenUri?: (uri: string) => void;
++		readonly redirectUri?: string;
++		readonly handleCallback?: (uri: UriComponents) => Promise<UriComponents>;
+ 	}): TestDynamicAuthProvider {
+ 		const loggerService = new class extends mock<ILoggerService>() {
+ 			override createLogger(): ILogger {
+@@ -129,12 +131,12 @@ suite('DynamicAuthProvider', () => {
+ 		const proxy = new class extends mock<Proxied<MainThreadAuthenticationShape>>() {
+ 			override $setSessionsForDynamicAuthProvider = (): Promise<void> => Promise.resolve();
+ 			// Never settles, so an abandoned authorization flow leaves no rejected promise behind.
+-			override $waitForUriHandler = (): Promise<UriComponents> => new Promise<UriComponents>(() => { });
++			override $waitForUriHandler = (uri: UriComponents): Promise<UriComponents> => options.handleCallback?.(uri) ?? new Promise<UriComponents>(() => { });
+ 		}();
+ 		const extHostWindow = new class extends mock<IExtHostWindow>() {
+ 			override async openUri(uri: string | URI): Promise<boolean> {
+ 				options.onDidOpenUri?.(uri.toString());
+-				return false;
++				return !!options.handleCallback;
+ 			}
+ 		}();
+ 		const extHostUrls = new class extends mock<IExtHostUrlsService>() {
+@@ -143,7 +145,7 @@ suite('DynamicAuthProvider', () => {
+ 			}
+ 		}();
+ 		const initData = new class extends mock<IExtHostInitDataService>() {
+-			override environment = { appUriScheme: 'vscode', appName: 'Test' } as IExtHostInitDataService['environment'];
++			override environment = { appUriScheme: 'vscode', appName: 'Test', mcpOAuthRedirectUri: options.redirectUri } as IExtHostInitDataService['environment'];
+ 		}();
+ 		const extHostProgress = new class extends mock<IExtHostProgress>() {
+ 			override async withProgressFromSource<R>(_source: string | INotificationSource, _options: ProgressOptions, task: (progress: Progress<IProgressStepDto>, token: CancellationToken) => Thenable<R>): Promise<R> {
+@@ -169,6 +171,43 @@ suite('DynamicAuthProvider', () => {
+ 		));
+ 	}
+ 
++	for (const redirectUri of [undefined, 'https://ide.example.com/oauth/redirect?tenant=one%20two']) {
++		test(`uses the ${redirectUri ? 'configured' : 'default'} redirect URI during authorization and token exchange`, async () => {
++			let authorizationUrl: URL | undefined;
++			let callback: URI | undefined;
++			let tokenRequest: URLSearchParams | undefined;
++			const provider = createProvider({
++				...servers.nonMicrosoft,
++				resource,
++				redirectUri,
++				onDidOpenUri: uri => authorizationUrl = new URL(uri),
++				handleCallback: async uri => {
++					callback = URI.revive(uri);
++					return callback.with({ query: `${callback.query}&code=authorization-code` });
++				},
++				fetcher: async (_input, init) => {
++					tokenRequest = new URLSearchParams(init?.body as string);
++					return new Response(JSON.stringify({ access_token: 'test-token', token_type: 'Bearer', scope: 'read' }));
++				},
++			});
++
++			const session = await provider.createSession(['read'], {});
++			assert.strictEqual(session.accessToken, 'test-token');
++			assert.ok(authorizationUrl && tokenRequest && callback);
++			const expectedRedirectUri = redirectUri ?? 'https://vscode.dev/redirect';
++			assert.strictEqual(authorizationUrl.searchParams.get('redirect_uri'), expectedRedirectUri);
++			assert.strictEqual(tokenRequest.get('redirect_uri'), expectedRedirectUri);
++			assert.strictEqual(authorizationUrl.searchParams.get('state'), callback.toString());
++			assert.match(callback.query, /^nonce=[a-f0-9]{32}$/);
++			assert.strictEqual(tokenRequest.get('code'), 'authorization-code');
++			assert.strictEqual(authorizationUrl.searchParams.get('code_challenge_method'), 'S256');
++			const verifier = tokenRequest.get('code_verifier');
++			assert.ok(verifier);
++			const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
++			assert.strictEqual(authorizationUrl.searchParams.get('code_challenge'), encodeBase64(VSBuffer.wrap(new Uint8Array(digest)), false, true));
++		});
++	}
++
+ 	test('honors an explicit provider ID without changing the default identity', () => {
+ 		const providerId = 'https://auth.example.com/ https://workiq.example.com/mcp client:client-id';
+ 		const scoped = createProvider({ ...servers.nonMicrosoft, resource, providerId });
+Index: code-server/lib/vscode/src/vs/workbench/services/extensions/browser/webWorkerExtensionHost.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/workbench/services/extensions/browser/webWorkerExtensionHost.ts
++++ code-server/lib/vscode/src/vs/workbench/services/extensions/browser/webWorkerExtensionHost.ts
+@@ -311,6 +311,7 @@ export class WebWorkerExtensionHost exte
+ 				appName: this._productService.nameLong,
+ 				appHost: this._productService.embedderIdentifier ?? (platform.isWeb ? 'web' : 'desktop'),
+ 				appUriScheme: this._productService.urlProtocol,
++				mcpOAuthRedirectUri: this._productService.mcpOAuthRedirectUri,
+ 				appLanguage: platform.language,
+ 				isExtensionTelemetryLoggingOnly: isLoggingOnly(this._productService, this._environmentService),
+ 				isPortable: false,
+Index: code-server/lib/vscode/src/vs/workbench/services/extensions/common/extensionHostProtocol.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/workbench/services/extensions/common/extensionHostProtocol.ts
++++ code-server/lib/vscode/src/vs/workbench/services/extensions/common/extensionHostProtocol.ts
+@@ -67,6 +67,7 @@ export interface IEnvironment {
+ 	appLanguage: string;
+ 	isExtensionTelemetryLoggingOnly: boolean;
+ 	appUriScheme: string;
++	mcpOAuthRedirectUri?: string;
+ 	isPortable?: boolean;
+ 	extensionDevelopmentLocationURI?: URI[];
+ 	extensionTestsLocationURI?: URI;
+Index: code-server/lib/vscode/src/vs/workbench/services/extensions/common/remoteExtensionHost.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/workbench/services/extensions/common/remoteExtensionHost.ts
++++ code-server/lib/vscode/src/vs/workbench/services/extensions/common/remoteExtensionHost.ts
+@@ -222,6 +222,7 @@ export class RemoteExtensionHost extends
+ 				appName: this._productService.nameLong,
+ 				appHost: this._productService.embedderIdentifier || 'desktop',
+ 				appUriScheme: this._productService.urlProtocol,
++				mcpOAuthRedirectUri: this._productService.mcpOAuthRedirectUri,
+ 				isExtensionTelemetryLoggingOnly: isLoggingOnly(this._productService, this._environmentService),
+ 				appLanguage: platform.language,
+ 				extensionDevelopmentLocationURI: this._environmentService.extensionDevelopmentLocationURI,

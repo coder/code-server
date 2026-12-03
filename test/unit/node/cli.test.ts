@@ -402,6 +402,29 @@ describe("parser", () => {
     })
   })
 
+  it("should forward the MCP OAuth redirect URI from the config or CLI without normalizing it", async () => {
+    const configUri = "https://ide.example.com/oauth/redirect"
+    const cliUri = "https://ide.example.com:443/oauth/%72edirect?tenant=one%20two"
+    const config = parseConfigFile(`mcp-oauth-redirect-uri: "${configUri}"`, "/config.yaml")
+    const cli = parse([`--mcp-oauth-redirect-uri=${cliUri}`])
+
+    expect((await toCodeArgs(await setDefaults({}, config)))["mcp-oauth-redirect-uri"]).toBe(configUri)
+    expect((await toCodeArgs(await setDefaults(cli, config)))["mcp-oauth-redirect-uri"]).toBe(cliUri)
+  })
+
+  it.each([
+    "/oauth/redirect",
+    "https:///oauth/redirect",
+    "javascript:alert(1)",
+    "https://user:password@ide.example.com/callback",
+    "https://ide.example.com/callback#fragment",
+    "https://ide.example.com/invalid path",
+  ])("should reject an invalid MCP OAuth redirect URI (%s)", async (uri) => {
+    await expect(setDefaults(parse(["--mcp-oauth-redirect-uri", uri]))).rejects.toThrow(
+      "--mcp-oauth-redirect-uri must be an absolute HTTP or HTTPS URL without credentials or a fragment",
+    )
+  })
+
   it("should use env var github token", async () => {
     process.env.GITHUB_TOKEN = "ga-foo"
     const args = parse([])
@@ -1154,6 +1177,35 @@ describe("toCodeArgs", () => {
       ...vscodeDefaults,
       "enable-remote-storage": true,
     })
+  })
+
+  it("should let a valid --vscode-option override the MCP OAuth redirect URI", async () => {
+    const uri = "https://ide.example.com:443/oauth/%72edirect?tenant=one%20two"
+    const args = parse([
+      "--mcp-oauth-redirect-uri=https://ide.example.com/default",
+      `--vscode-option=mcp-oauth-redirect-uri=${uri}`,
+    ])
+    expect((await toCodeArgs(await setDefaults(args)))["mcp-oauth-redirect-uri"]).toBe(uri)
+  })
+
+  it.each([
+    { entries: ["mcp-oauth-redirect-uri=/relative"] },
+    { entries: ["mcp-oauth-redirect-uri"] },
+    { entries: ["mcp-oauth-redirect-uri=false"] },
+    {
+      entries: [
+        "mcp-oauth-redirect-uri=https://ide.example.com/one",
+        "mcp-oauth-redirect-uri=https://ide.example.com/two",
+      ],
+    },
+  ])("should reject invalid MCP OAuth redirect URI passthrough entries ($entries)", async ({ entries }) => {
+    const args = parse([
+      "--mcp-oauth-redirect-uri=https://ide.example.com/default",
+      ...entries.map((entry) => `--vscode-option=${entry}`),
+    ])
+    await expect(toCodeArgs(await setDefaults(args))).rejects.toThrow(
+      "--mcp-oauth-redirect-uri must be an absolute HTTP or HTTPS URL without credentials or a fragment",
+    )
   })
 
   it("should collect a repeated --vscode-option into an array", async () => {
