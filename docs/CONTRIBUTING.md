@@ -283,8 +283,6 @@ requires us to ensure that our changes are still applied correctly and work as
 intended. In the future, we'd like to run Code unit tests against our builds to
 ensure that features work as expected.
 
-> We have [extension docs](../ci/README.md) on the CI and build system.
-
 If the functionality you're working on does NOT depend on code from Code, please
 move it out and into code-server.
 
