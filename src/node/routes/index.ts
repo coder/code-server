@@ -8,6 +8,7 @@ import { Disposable } from "../../common/emitter"
 import { getCookieSessionName, HttpCode, HttpError } from "../../common/http"
 import { plural } from "../../common/util"
 import { App } from "../app"
+import { bundledIconPaths } from "../appIcon"
 import { AuthType, DefaultedArgs } from "../cli"
 import { commit, rootPath } from "../constants"
 import { Heart } from "../heart"
@@ -136,6 +137,16 @@ export const register = async (
   // the zlib/Brotli decoders. Browsers never compress request bodies.
   app.router.use(express.json({ inflate: false }))
   app.router.use(express.urlencoded({ extended: true, inflate: false }))
+
+  const appIcon = args["app-icon"]
+  if (appIcon) {
+    // Every page links to the bundled icons, including VS Code's workbench, so
+    // serving the custom icon in their place replaces it everywhere.
+    app.router.get(
+      bundledIconPaths.map((iconPath) => `/_static/${iconPath}`),
+      (_, res) => res.sendFile(appIcon.path, { dotfiles: "allow" }),
+    )
+  }
 
   app.router.use(
     "/_static",
