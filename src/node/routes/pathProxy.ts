@@ -17,7 +17,19 @@ const getProxyTarget = (
   if (isNaN(port)) {
     throw new HttpError("Invalid port", HttpCode.BadRequest)
   }
-  return `http://0.0.0.0:${port}${opts?.proxyBasePath || ""}/${req.originalUrl.slice(base.length)}`
+  const basePath = (opts?.proxyBasePath || "").replace(/\/+$/, "")
+  // Parsing resolves dot segments (including encoded ones like %2e%2e) so the
+  // upstream receives a normalized path. The query string is left untouched.
+  const target = URL.parse(`http://0.0.0.0:${port}${basePath}/${req.originalUrl.slice(base.length)}`)
+  if (!target) {
+    throw new HttpError("Invalid path", HttpCode.BadRequest)
+  }
+  // Resolving dot segments can still climb out of the configured base path, so
+  // make sure the result stays inside it.
+  if (basePath && target.pathname !== basePath && !target.pathname.startsWith(`${basePath}/`)) {
+    throw new HttpError("Invalid path", HttpCode.BadRequest)
+  }
+  return target.toString()
 }
 
 export async function proxy(

@@ -273,6 +273,49 @@ describe("proxy", () => {
     }
   })
 
+  it("should normalize the proxied path", async () => {
+    const spy = jest.fn()
+    e.get(/.*/, (req, res) => {
+      spy(req.originalUrl)
+      res.end()
+    })
+    codeServer = await integration.setup(["--auth=none"], "")
+    for (const test of [
+      { path: `${proxyPath}/foo`, expected: "/wsup/foo" },
+      { path: `${proxyPath}/a/../b`, expected: "/wsup/b" },
+      { path: `${proxyPath}/../../x`, expected: "/x" },
+      { path: `${proxyPath}/%2e%2e/%2E%2e/x`, expected: "/x" },
+      { path: `${proxyPath}/.%2e/x`, expected: "/x" },
+      { path: `${proxyPath}/a/b/../../../../x`, expected: "/x" },
+      { path: `${proxyPath}/../x?q=../y&z=%2e%2e`, expected: "/x?q=../y&z=%2e%2e" },
+      { path: `${proxyPath}/a%20b/%E3%81%BB`, expected: "/wsup/a%20b/%E3%81%BB" },
+      { path: `${proxyPath}/..%2f..%2fx`, expected: "/wsup/..%2f..%2fx" },
+    ]) {
+      spy.mockClear()
+      expect(await codeServer.rawGet(test.path)).toBe(200)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(spy).toHaveBeenCalledWith(test.expected)
+    }
+  })
+
+  it("should not allow escaping the absproxy base path", async () => {
+    const spy = jest.fn()
+    e.get(/.*/, (req, res) => {
+      spy(req.originalUrl)
+      res.end()
+    })
+    codeServer = await integration.setup(["--auth=none", "--abs-proxy-base-path=/codeserver/app1"], "")
+
+    expect(await codeServer.rawGet(`${absProxyPath}/a/../b`)).toBe(200)
+    expect(spy).toHaveBeenCalledWith(`/codeserver/app1${absProxyPath}/b`)
+
+    for (const path of [`${absProxyPath}/${"../".repeat(8)}x`, `${absProxyPath}/${"%2e%2e/".repeat(8)}x`]) {
+      spy.mockClear()
+      expect(await codeServer.rawGet(path)).toBe(400)
+      expect(spy).not.toHaveBeenCalled()
+    }
+  })
+
   it("should allow specifying an absproxy path", async () => {
     const prefixedPath = `/codeserver/app1${absProxyPath}`
     e.get(prefixedPath, (req, res) => {
