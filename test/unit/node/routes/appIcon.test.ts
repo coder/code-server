@@ -2,19 +2,9 @@ import { promises as fs } from "fs"
 import * as path from "path"
 import { bundledIconPaths } from "../../../../src/node/appIcon"
 import { rootPath } from "../../../../src/node/constants"
-import { clean, mockLogger, tmpdir } from "../../../utils/helpers"
+import { clean, mockLogger, pngHeader, tmpdir } from "../../../utils/helpers"
 import * as httpserver from "../../../utils/httpserver"
 import * as integration from "../../../utils/integration"
-
-/** The PNG signature and an IHDR chunk declaring the given dimensions. */
-function pngHeader(width: number, height: number): Buffer {
-  const ihdr = Buffer.alloc(25)
-  ihdr.writeUInt32BE(13, 0)
-  ihdr.write("IHDR", 4, "latin1")
-  ihdr.writeUInt32BE(width, 8)
-  ihdr.writeUInt32BE(height, 12)
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ihdr])
-}
 
 describe("--app-icon", () => {
   let codeServer: httpserver.HttpServer | undefined
@@ -71,15 +61,6 @@ describe("--app-icon", () => {
     expect(manifest.icons).toEqual([
       { src: "./_static/src/browser/media/pwa-icon-512.png", type: "image/svg+xml", sizes: "any", purpose: "any" },
     ])
-  })
-
-  it("should fail the manifest request when the PNG is not a PNG", async () => {
-    const icon = path.join(iconDir, "not-a.png")
-    await fs.writeFile(icon, "not a png")
-    codeServer = await integration.setup(["--auth=none", `--app-icon=${icon}`], "")
-
-    const resp = await codeServer.fetch("/manifest.json")
-    expect(resp.status).toBe(500)
   })
 
   it("should serve the bundled icons without the flag", async () => {

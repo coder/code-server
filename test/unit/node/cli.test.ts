@@ -2,6 +2,7 @@ import { Level, logger } from "@coder/logger"
 import { promises as fs } from "fs"
 import * as os from "os"
 import * as path from "path"
+import { AppIcon } from "../../../src/node/appIcon"
 import {
   UserProvidedArgs,
   bindAddrFromArgs,
@@ -25,7 +26,7 @@ import {
   EditorSessionManagerClient,
   makeEditorSessionManagerServer,
 } from "../../../src/node/vscodeSocket"
-import { clean, useEnv, tmpdir, listenOn } from "../../utils/helpers"
+import { clean, useEnv, tmpdir, listenOn, pngHeader } from "../../utils/helpers"
 
 // The parser should not set any defaults so the caller can determine what
 // values the user actually set. These are only set after explicitly calling
@@ -402,15 +403,16 @@ describe("parser", () => {
     })
   })
 
-  it("should resolve the app-icon path", async () => {
-    expect(parse(["--app-icon", "icon.svg"])).toEqual({ "app-icon": path.resolve("icon.svg") })
+  it("should read the app-icon", async () => {
+    const icon = path.join(await tmpdir("cli-app-icon"), "ICON.PNG")
+    await fs.writeFile(icon, pngHeader(300, 200))
+    expect(parse(["--app-icon", icon])).toEqual({ "app-icon": new AppIcon(icon, "image/png", "300x200") })
   })
 
-  it("should reject an app-icon that is not a PNG or SVG", async () => {
-    await expect(setDefaults(parse(["--app-icon", "icon.ico"]))).rejects.toThrow(
-      "--app-icon must be a .png or .svg file.",
+  it("should name the config file when the app-icon is invalid", async () => {
+    expect(() => parseConfigFile("app-icon: /missing/icon.svg", "/fake-config-path")).toThrow(
+      /^error reading \/fake-config-path: --app-icon \/missing\/icon.svg cannot be read/,
     )
-    await expect(setDefaults(parse(["--app-icon", "ICON.PNG"]))).resolves.toBeTruthy()
   })
 
   it("should use env var github token", async () => {

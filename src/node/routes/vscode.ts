@@ -7,7 +7,6 @@ import * as net from "net"
 import * as os from "os"
 import * as path from "path"
 import { logError } from "../../common/util"
-import { appIconManifestEntry } from "../appIcon"
 import { CodeArgs, toCodeArgs } from "../cli"
 import { isDevMode, vsRootPath } from "../constants"
 import { authenticated, ensureAuthenticated, ensureOrigin, redirect, replaceTemplates, self } from "../http"
@@ -177,7 +176,14 @@ router.get("/manifest.json", async (req, res) => {
   // A custom icon gets no maskable variant: browsers crop maskable icons to a
   // shape, which would clip an icon that was not drawn for it.
   const icons = appIcon
-    ? [await appIconManifestEntry(appIcon, "{{BASE}}/_static/src/browser/media/pwa-icon-512.png")]
+    ? [
+        {
+          src: "{{BASE}}/_static/src/browser/media/pwa-icon-512.png",
+          type: appIcon.type,
+          sizes: appIcon.sizes,
+          purpose: "any",
+        },
+      ]
     : [192, 512]
         .map((size) => [
           {

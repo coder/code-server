@@ -144,7 +144,7 @@ export const register = async (
     // serving the custom icon in their place replaces it everywhere.
     app.router.get(
       bundledIconPaths.map((iconPath) => `/_static/${iconPath}`),
-      (_, res) => res.sendFile(appIcon, { dotfiles: "allow" }),
+      (_, res) => res.sendFile(appIcon.path, { dotfiles: "allow" }),
     )
   }
 
