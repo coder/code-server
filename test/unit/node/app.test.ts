@@ -2,6 +2,7 @@ import { logger } from "@coder/logger"
 import { promises } from "fs"
 import * as http from "http"
 import * as https from "https"
+import * as net from "net"
 import * as path from "path"
 import { createApp, ensureAddress, handleArgsSocketCatchError, isFdOpts, listen } from "../../../src/node/app"
 import { OptionalString, setDefaults } from "../../../src/node/cli"
@@ -74,25 +75,19 @@ describe("createApp", () => {
   })
 
   it("should reject errors that happen before the server can listen", async () => {
-    // We listen on an invalid port
-    // causing the app to reject the Promise called at startup
-    const port = 2
+    // Occupy a port to cause the app to reject during startup.
+    const occupier = http.createServer()
+    await new Promise<void>((resolve) => occupier.listen(0, "localhost", resolve))
+    const port = (occupier.address() as net.AddressInfo).port
     const defaultArgs = await setDefaults({
       port,
     })
 
-    async function masterBall() {
-      const app = await createApp(defaultArgs)
-
-      const testError = new Error("Test error")
-
-      app.server.emit("error", testError)
-
-      // Cleanup
-      app.dispose()
+    try {
+      await expect(createApp(defaultArgs)).rejects.toThrow("listen EADDRINUSE")
+    } finally {
+      occupier.close()
     }
-
-    expect(() => masterBall()).rejects.toThrow("listen EACCES: permission denied")
   })
 
   it("should unlink a socket before listening on the socket", async () => {
