@@ -6,7 +6,7 @@ function unapply_patches() {
   local -i exit_code=0
   quiet quilt pop -af 2>&1 || exit_code=$?
   case $exit_code in
-    # Sucessfully unapplied.
+    # Successfully unapplied.
     0) ;;
     # No more patches to unapply.
     2) ;;
@@ -19,7 +19,7 @@ function apply_patches() {
   local -i exit_code=0
   quiet quilt push -a 2>&1 || exit_code=$?
   case $exit_code in
-    # Sucessfully applied.
+    # Successfully applied.
     0) ;;
     # No more patches to apply.
     2) ;;
@@ -149,7 +149,7 @@ function main() {
   steps+=("Revert CSP hashes" "delete_csp")
 
   # If version is not set, assume we are already at the target version and the
-  # user is just trying to resolve conflics.
+  # user is just trying to resolve conflicts.
   local target_vscode_version
   if [[ ${VERSION-} ]] ; then
     # Removing patches only needs to be done locally; in CI we start from a

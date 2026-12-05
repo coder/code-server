@@ -465,7 +465,7 @@ Theia doesn't allow you to reuse your existing VS Code config.
 ## What's the difference between code-server and OpenVSCode-Server?
 
 code-server and OpenVSCode-Server both allow you to access VS Code via a
-browser. OpenVSCode-Server is a direct fork of VS Code with changes comitted
+browser. OpenVSCode-Server is a direct fork of VS Code with changes committed
 directly while code-server pulls VS Code in via a submodule and makes changes
 via patch files.
 

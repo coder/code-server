@@ -326,7 +326,7 @@ export class CodeServerPage {
     const editorIsVisible = await this.isEditorVisible()
     let reloadCount = 0
 
-    // Occassionally code-server timeouts in Firefox
+    // Occasionally code-server timeouts in Firefox
     // we're not sure why
     // but usually a reload or two fixes it
     // TODO@jsjoeio @oxy look into Firefox reconnection/timeout issues
