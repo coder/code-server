@@ -215,8 +215,8 @@ importers:
         specifier: ^6.15.0
         version: 6.17.1
       rotating-file-stream:
-        specifier: ^3.1.1
-        version: 3.2.10
+        specifier: ^4.0.0
+        version: 4.0.0
       safe-compare:
         specifier: ^1.1.4
         version: 1.1.4
@@ -1985,9 +1985,9 @@ packages:
     engines: {node: '>= 0.4'}
     hasBin: true
 
-  rotating-file-stream@3.2.10:
-    resolution: {integrity: sha512-9kviflu1v0iTD3MNoRLjPuuqLTsTOrovKdadoSYcUsgY5mKFNuhcM7WifJcwvxfIP6YJdVVxgWQr9YS3lJS+bg==}
-    engines: {node: '>=14.0'}
+  rotating-file-stream@4.0.0:
+    resolution: {integrity: sha512-JqUtVjzM4Yl4t28fEXpdGc66j22ftqRKSZ3TqQQ7/cJaKAMz3nFRGcvDxLDv3o/jrhE6bLvdR6bftuwLIcle5Q==}
+    engines: {node: '>=22.0'}
 
   router@2.3.0:
     resolution: {integrity: sha512-bpowRfGjEPe8t9R6fJIzhwmyCGAXwKvxBUsgJm+bJukwdcWmUXbMo7p22w7aYmQBPQTUMNqMV39YX0kMou3z8w==}
@@ -4186,7 +4186,7 @@ snapshots:
       path-parse: 1.0.7
       supports-preserve-symlinks-flag: 1.0.0
 
-  rotating-file-stream@3.2.10: {}
+  rotating-file-stream@4.0.0: {}
 
   router@2.3.0(supports-color@7.2.0):
     dependencies:
