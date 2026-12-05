@@ -291,6 +291,12 @@ Our official image supports `amd64` and `arm64`. For `arm32` support, you can
 use a [community-maintained code-server
 alternative](https://hub.docker.com/r/linuxserver/code-server).
 
+### Weeny Cloud
+
+[![Deploy on Weeny.Cloud](https://weeny.cloud/deploy-on-weeny-cloud.svg)](https://weeny.cloud/deploy/code-server)
+
+The [community deployment](https://weeny.cloud/recipes/code-server) runs the official Docker image on a Weeny Cloud VM with private HTTPS and a persistent workspace.
+
 ## Helm
 
 You can install code-server using the [Helm package manager](https://coder.com/docs/code-server/latest/helm).
