@@ -19,8 +19,8 @@ Index: code-server/lib/vscode/src/vs/server/node/server.main.ts
  import { parseArgs, ErrorReporter } from '../../platform/environment/node/argv.js';
  import { join, dirname } from '../../base/common/path.js';
  import { performance } from 'perf_hooks';
--import { agentHostBridgeConnectionTokenEnvironmentVariable, serverOptions } from './serverEnvironmentService.js';
-+import { agentHostBridgeConnectionTokenEnvironmentVariable, serverOptions, ServerParsedArgs } from './serverEnvironmentService.js';
+-import { serverOptions } from './serverEnvironmentService.js';
++import { serverOptions, ServerParsedArgs } from './serverEnvironmentService.js';
  import product from '../../platform/product/common/product.js';
  import * as perf from '../../base/common/performance.js';
  
@@ -29,8 +29,8 @@ Index: code-server/lib/vscode/src/vs/server/node/server.main.ts
  };
  
 -const args = parseArgs(process.argv.slice(2), serverOptions, errorReporter);
--const agentHostBridgeConnectionToken = process.env[agentHostBridgeConnectionTokenEnvironmentVariable];
--delete process.env[agentHostBridgeConnectionTokenEnvironmentVariable];
+-// CLIs set this for servers that predate agent host discovery through the endpoint registry; keep it from child processes.
+-delete process.env['VSCODE_AGENT_HOST_BRIDGE_CONNECTION_TOKEN'];
 -
 -const REMOTE_DATA_FOLDER = args['server-data-dir'] || process.env['VSCODE_AGENT_FOLDER'] || join(os.homedir(), product.serverDataFolderName || '.vscode-remote');
 -const USER_DATA_PATH = args['user-data-dir'] || join(REMOTE_DATA_FOLDER, 'data');
@@ -91,21 +91,21 @@ Index: code-server/lib/vscode/src/vs/server/node/server.main.ts
   * invoked by server-main.js
   */
 -export function createServer(address: string | net.AddressInfo | null): Promise<IServerAPI> {
--	return doCreateServer(address, args, REMOTE_DATA_FOLDER, agentHostBridgeConnectionToken);
+-	return doCreateServer(address, args, REMOTE_DATA_FOLDER);
 +function createServer(address: string | net.AddressInfo | null, args = parse()): Promise<IServerAPI> {
-+	const agentHostBridgeConnectionToken = process.env[agentHostBridgeConnectionTokenEnvironmentVariable];
-+	delete process.env[agentHostBridgeConnectionTokenEnvironmentVariable];
-+	return doCreateServer(address, args, createDirs(args), agentHostBridgeConnectionToken);
++	// CLIs set this for servers that predate agent host discovery through the endpoint registry; keep it from child processes.
++	delete process.env['VSCODE_AGENT_HOST_BRIDGE_CONNECTION_TOKEN'];
++	return doCreateServer(address, args, createDirs(args));
  }
 +
 +// The aliases prevent the names getting mangled during minification which would
-+// make it difficult to import.
++// make them difficult to import.
 +export { spawnCli as spawnCli, createServer as createServer };
 Index: code-server/lib/vscode/src/vs/base/common/processes.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/base/common/processes.ts
 +++ code-server/lib/vscode/src/vs/base/common/processes.ts
-@@ -111,6 +111,8 @@ export function sanitizeProcessEnvironme
+@@ -129,6 +129,8 @@ export function sanitizeProcessEnvironme
  		/^VSCODE_(?!(PORTABLE|SHELL_LOGIN|ENV_REPLACE|ENV_APPEND|ENV_PREPEND)).+$/,
  		/^SNAP(|_.*)$/,
  		/^GDK_PIXBUF_.+$/,
@@ -177,7 +177,7 @@ Index: code-server/lib/vscode/src/vs/workbench/browser/web.main.ts
  import { IProgressService } from '../../platform/progress/common/progress.js';
  import { DelayedLogChannel } from '../services/output/common/delayedLogChannel.js';
  import { dirname, joinPath } from '../../base/common/resources.js';
-@@ -143,6 +144,9 @@ export class BrowserMain extends Disposa
+@@ -144,6 +145,9 @@ export class BrowserMain extends Disposa
  		// Startup
  		const instantiationService = workbench.startup();
  
@@ -191,7 +191,7 @@ Index: code-server/lib/vscode/src/vs/base/common/product.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/base/common/product.ts
 +++ code-server/lib/vscode/src/vs/base/common/product.ts
-@@ -97,6 +97,8 @@ export interface IDictationRuntimeProduc
+@@ -117,6 +117,8 @@ export interface IDictationRuntimeProduc
  }
  
  export interface IProductConfiguration {
@@ -256,7 +256,7 @@ Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/webClientServer.ts
 +++ code-server/lib/vscode/src/vs/server/node/webClientServer.ts
-@@ -394,6 +394,7 @@ export class WebClientServer {
+@@ -417,6 +417,7 @@ export class WebClientServer {
  		} : undefined;
  
  		const productConfiguration: Partial<Mutable<IProductConfiguration>> = {

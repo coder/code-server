@@ -49,7 +49,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
 +++ code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
-@@ -37,6 +37,7 @@ export const serverOptions: OptionDescri
+@@ -35,6 +35,7 @@ export const serverOptions: OptionDescri
  	'auth': { type: 'string' },
  	'disable-file-downloads': { type: 'boolean' },
  	'disable-file-uploads': { type: 'boolean' },
@@ -57,7 +57,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
  	'disable-getting-started-override': { type: 'boolean' },
  	'locale': { type: 'string' },
  	'link-protection-trusted-domains': { type: 'string[]' },
-@@ -139,6 +140,7 @@ export interface ServerParsedArgs {
+@@ -138,6 +139,7 @@ export interface ServerParsedArgs {
  	'auth'?: string;
  	'disable-file-downloads'?: boolean;
  	'disable-file-uploads'?: boolean;
@@ -69,7 +69,7 @@ Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/webClientServer.ts
 +++ code-server/lib/vscode/src/vs/server/node/webClientServer.ts
-@@ -442,6 +442,7 @@ export class WebClientServer {
+@@ -465,6 +465,7 @@ export class WebClientServer {
  			userDataPath: this._environmentService.userDataPath,
  			isEnabledFileDownloads: !this._environmentService.args['disable-file-downloads'],
  			isEnabledFileUploads: !this._environmentService.args['disable-file-uploads'],
@@ -114,7 +114,7 @@ Index: code-server/lib/vscode/src/vs/workbench/contrib/webview/browser/webviewEl
  import { IWorkbenchEnvironmentService } from '../../../services/environment/common/environmentService.js';
  import { IRemoteAgentService } from '../../../services/remote/common/remoteAgentService.js';
  import { decodeAuthority, webviewGenericCspSource, webviewMouseActivityEvent, webviewRootResourceAuthority } from '../common/webview.js';
-@@ -869,6 +870,8 @@ export class WebviewElement extends Disp
+@@ -900,6 +901,8 @@ export class WebviewElement extends Disp
  					const rangeHeader = range
  						? `bytes ${range.start}-${rangeEnd}/${result.size}`
  						: undefined;
@@ -123,7 +123,7 @@ Index: code-server/lib/vscode/src/vs/workbench/contrib/webview/browser/webviewEl
  					if (WebviewElement._supportsTransferableStreams.value) {
  						let controller: ReadableStreamDefaultController<Uint8Array<ArrayBuffer>> | undefined;
  						let closed = false;
-@@ -920,7 +923,7 @@ export class WebviewElement extends Disp
+@@ -951,7 +954,7 @@ export class WebviewElement extends Disp
  							status: range ? 206 : 200,
  							path: uri.path,
  							mime: result.mimeType,
@@ -132,7 +132,7 @@ Index: code-server/lib/vscode/src/vs/workbench/contrib/webview/browser/webviewEl
  							mtime: result.mtime,
  							range: rangeHeader,
  							stream,
-@@ -932,7 +935,7 @@ export class WebviewElement extends Disp
+@@ -963,7 +966,7 @@ export class WebviewElement extends Disp
  							status: range ? 206 : 200,
  							path: uri.path,
  							mime: result.mimeType,
@@ -141,7 +141,7 @@ Index: code-server/lib/vscode/src/vs/workbench/contrib/webview/browser/webviewEl
  							mtime: result.mtime,
  							range: rangeHeader,
  						});
-@@ -989,6 +992,14 @@ export class WebviewElement extends Disp
+@@ -1020,6 +1023,14 @@ export class WebviewElement extends Disp
  		});
  	}
  

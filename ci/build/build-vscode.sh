@@ -119,7 +119,7 @@ EOF
   ) > product.json
 
 
-  VSCODE_QUALITY=stable pnpm run gulp compile-copilot-extension-full-build
+  VSCODE_QUALITY=stable pnpm run gulp compile-copilot-extension-build
 
   pnpm run gulp core-ci
   pnpm run gulp "vscode-reh-web-$VSCODE_TARGET${MINIFY:+-min}-ci"

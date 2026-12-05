@@ -93,7 +93,7 @@ Index: code-server/lib/vscode/src/vs/base/common/product.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/base/common/product.ts
 +++ code-server/lib/vscode/src/vs/base/common/product.ts
-@@ -99,6 +99,7 @@ export interface IDictationRuntimeProduc
+@@ -119,6 +119,7 @@ export interface IDictationRuntimeProduc
  export interface IProductConfiguration {
  	readonly codeServerVersion?: string
  	readonly rootEndpoint?: string
@@ -101,7 +101,7 @@ Index: code-server/lib/vscode/src/vs/base/common/product.ts
  
  	readonly version: string;
  	readonly date?: string;
-@@ -148,6 +149,7 @@ export interface IProductConfiguration {
+@@ -168,6 +169,7 @@ export interface IProductConfiguration {
  	};
  
  	readonly extensionsGallery?: {
@@ -113,7 +113,7 @@ Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/webClientServer.ts
 +++ code-server/lib/vscode/src/vs/server/node/webClientServer.ts
-@@ -401,6 +401,7 @@ export class WebClientServer {
+@@ -424,6 +424,7 @@ export class WebClientServer {
  		const productConfiguration: Partial<Mutable<IProductConfiguration>> = {
  			codeServerVersion: this._productService.codeServerVersion,
  			rootEndpoint: rootBase,
@@ -125,7 +125,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
 +++ code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
-@@ -32,6 +32,8 @@ export function getRedactedServerParsedA
+@@ -30,6 +30,8 @@ export function getRedactedServerParsedA
  }
  
  export const serverOptions: OptionDescriptions<Required<ServerParsedArgs>> = {
@@ -134,7 +134,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
  
  	/* ----- server setup ----- */
  
-@@ -124,6 +126,8 @@ export const serverOptions: OptionDescri
+@@ -123,6 +125,8 @@ export const serverOptions: OptionDescri
  };
  
  export interface ServerParsedArgs {
