@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Nothing is published unless the release came from release.yaml: coder-release-publisher made
+  # Nothing is published unless the release came from release.yaml: coder-code-server-release made
   # it (only release.yaml's approve job can sign as that App, after a second person approved), it
   # is published and immutable, and every file was built and attested by release.yaml from main.
   verify:
@@ -43,7 +43,7 @@ jobs:
           tag="v${TAG#v}"
           release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag")"
           author="$(jq -r .author.login <<<"$release")"
-          [[ "$author" == "coder-release-publisher[bot]" ]] || fail "$tag was published by $author, not by release.yaml (coder-release-publisher)."
+          [[ "$author" == "coder-code-server-release[bot]" ]] || fail "$tag was published by $author, not by release.yaml (coder-code-server-release)."
           [[ "$(jq -r .draft <<<"$release")" == "false" ]] || fail "$tag is a draft."
           [[ "$(jq -r .immutable <<<"$release")" == "true" ]] || fail "$tag is not an immutable release."
 

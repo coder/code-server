@@ -8,7 +8,7 @@ name: Release
 #              can create a tag or a release.
 #   approve    Waits in the release-approval environment for a member of
 #              code-server-release-team other than the person who started the run. Then, as the
-#              coder-release-publisher App (its key is in Cloud KMS, and only this job of main's
+#              coder-code-server-release App (its key is in Cloud KMS, and only this job of main's
 #              copy of this file may sign with it), it creates the tag and publishes the release
 #              with the attested files. Releases are immutable once published.
 #
@@ -439,7 +439,7 @@ jobs:
     runs-on: ubuntu-24.04
     # A member of code-server-release-team other than the person who started the run approves
     # here. Only this job of main's copy of this file, in this environment, may sign as
-    # coder-release-publisher, the only actor the "Release tags (App only)" ruleset lets create
+    # coder-code-server-release, the only actor the "Release tags (App only)" ruleset lets create
     # tags.
     environment: release-approval
     permissions:
@@ -560,7 +560,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
             --jq ".[] | select(.draft and .tag_name == \"$tag\") | \"\(.id) \(.author.login)\"" |
             while read -r id author; do
-              [[ "$author" == "coder-release-publisher[bot]" ]] || { echo "::error::Draft release $id for $tag was made by $author. Delete it, then re-run."; exit 1; }
+              [[ "$author" == "coder-code-server-release[bot]" ]] || { echo "::error::Draft release $id for $tag was made by $author. Delete it, then re-run."; exit 1; }
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
               echo "Deleted the unfinished draft $id for $tag."
             done
