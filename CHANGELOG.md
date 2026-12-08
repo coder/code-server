@@ -22,12 +22,32 @@ Code v99.99.999
 
 ## Unreleased
 
+Code v1.149.1
+
+### Changed
+
+- Update to Code 1.149.1
+
 ### Added
 
 - New flag `--app-icon` that sets the favicon and PWA icon from a PNG or SVG
   file, so an instance renamed with `--app-name` can show a matching icon.
 
-## 4.149.0
+### Fixed
+
+- When the inner code-server process is killed by signal, exit with 128+signal
+  instead of zero.
+- Previously, when using `--proxy-domain`, code-server could mistakenly think a
+  domain like `vscode.example.com` was a sub-domain of a proxy domain like
+  `{{port}}.code.example.com`, causing it to send a cookie set to
+  `code.example.com` which the browser rejects on `vscode.example.com`. The
+  sub-domain matching has been fixed and now code-server will correctly set the
+  domain in this scenario to `vscode.example.com`.
+- The install script did not correctly detect if the npm prefix was writable and
+  was always escalating to sudo. It now only does this if the npm prefix is
+  actually unwritable.
+
+## [4.149.0](https://github.com/coder/code-server/releases/tag/v4.149.0) - 2026-12-06
 
 Code v1.149.0
 
