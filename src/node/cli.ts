@@ -3,6 +3,7 @@ import * as crypto from "crypto"
 import { promises as fs } from "fs"
 import { load } from "js-yaml"
 import * as path from "path"
+import { AppIcon } from "./appIcon"
 import { expandTilde, generateCertificate, generatePassword, paths, splitOnFirstEquals } from "./util"
 import { EditorSessionManagerClient } from "./vscodeSocket"
 
@@ -99,6 +100,7 @@ export interface UserProvidedArgs extends UserProvidedCodeArgs {
   "ignore-last-opened"?: boolean
   verbose?: boolean
   "app-name"?: string
+  "app-icon"?: AppIcon
   "welcome-text"?: string
   "abs-proxy-base-path"?: string
   i18n?: string
@@ -133,17 +135,19 @@ type OptionType<T> = T extends boolean
   ? "boolean"
   : T extends OptionalString
     ? typeof OptionalString
-    : T extends LogLevel
-      ? typeof LogLevel
-      : T extends AuthType
-        ? typeof AuthType
-        : T extends number
-          ? "number"
-          : T extends string
-            ? "string"
-            : T extends string[]
-              ? "string[]"
-              : "unknown"
+    : T extends AppIcon
+      ? typeof AppIcon
+      : T extends LogLevel
+        ? typeof LogLevel
+        : T extends AuthType
+          ? typeof AuthType
+          : T extends number
+            ? "number"
+            : T extends string
+              ? "string"
+              : T extends string[]
+                ? "string[]"
+                : "unknown"
 
 export type Options<T> = {
   [P in keyof T]: Option<OptionType<T[P]>>
@@ -325,6 +329,11 @@ export const options: Options<Required<UserProvidedArgs>> = {
     short: "an",
     description:
       "Will replace the {{app}} placeholder in any strings, which by default includes the title bar and welcome message",
+  },
+  "app-icon": {
+    type: AppIcon,
+    path: true,
+    description: "Path to a PNG or SVG file to use as the favicon and PWA icon in place of the code-server logo.",
   },
   "welcome-text": {
     type: "string",
@@ -508,6 +517,13 @@ export const parse = (
           break
         case OptionalString:
           ;(args[key] as OptionalString) = new OptionalString(value)
+          break
+        case AppIcon:
+          try {
+            ;(args[key] as AppIcon) = AppIcon.read(value)
+          } catch (e: any) {
+            throw error(e.message)
+          }
           break
         default: {
           if (!Object.values(option.type).includes(value)) {
