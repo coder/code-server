@@ -1,5 +1,6 @@
 import { field, Logger, logger } from "@coder/logger"
 import * as cp from "child_process"
+import * as os from "os"
 import * as path from "path"
 import * as rfs from "rotating-file-stream"
 import { Emitter } from "../common/emitter"
@@ -330,9 +331,15 @@ export class ParentProcess extends Process {
 
     await this.handshake(child)
 
-    child.once("exit", (code) => {
-      this.logger.debug(`inner process ${child.pid} exited unexpectedly`)
-      this.exit(code || 0)
+    child.once("exit", (code, signal) => {
+      if (signal) {
+        // Exit like a shell would so supervisors can tell this was a crash.
+        this.logger.error(`inner process ${child.pid} was killed by ${signal}`)
+        this.exit(128 + (os.constants.signals[signal] || 0))
+      } else {
+        this.logger.debug(`inner process ${child.pid} exited unexpectedly`)
+        this.exit(code || 0)
+      }
     })
   }
 
