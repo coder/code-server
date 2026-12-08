@@ -63,7 +63,7 @@ There are several approaches to operating and exposing code-server securely:
 ### Port forwarding via SSH
 
 We highly recommend using [port forwarding via
-SSH](https://help.ubuntu.com/community/SSH/OpenSSH/PortForwarding) to access
+SSH](https://www.ssh.com/academy/ssh/tunneling-example) to access
 code-server. If you have an SSH server on your remote machine, this approach
 doesn't require any additional setup at all.
 
@@ -382,7 +382,7 @@ request path.
 HTTP servers should use relative URLs to avoid the need to be coupled to the
 absolute path at which they are served. This means you must [use trailing
 slashes on all paths with
-subpaths](https://blog.cdivilly.com/2019/02/28/uri-trailing-slashes).
+subpaths](https://web.archive.org/web/2023/https://blog.cdivilly.com/2019/02/28/uri-trailing-slashes).
 
 This reasoning is why the default behavior is to strip `/proxy/<port>` from the
 base path. If your application uses relative URLs and does not assume the

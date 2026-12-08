@@ -111,7 +111,7 @@ Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/webClientServer.ts
 +++ code-server/lib/vscode/src/vs/server/node/webClientServer.ts
-@@ -146,7 +146,7 @@ export function createWorkbenchContentSe
+@@ -147,7 +147,7 @@ export function createWorkbenchContentSe
  		'default-src \'self\';',
  		'img-src \'self\' https: data: blob:;',
  		'media-src \'self\';',
@@ -120,19 +120,18 @@ Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
  		'child-src \'self\';',
  		`frame-src 'self' https://*.vscode-cdn.net data:;`,
  		'worker-src \'self\' data: blob:;',
-@@ -307,8 +307,10 @@ export class WebClientServer {
- 		};
- 
+@@ -331,7 +331,9 @@ export class WebClientServer {
+ 	 */
+ 	private async _handleRoot(req: http.IncomingMessage, res: http.ServerResponse, parsedUrl: URL): Promise<void> {
  		// Prefix routes with basePath for clients
+-		const basePath = this._getEffectiveBasePath(req);
 +		const rootBase = relativeRoot(getOriginalUrl(req))
 +		const vscodeBase = relativePath(getOriginalUrl(req))
- 		const forwardedPrefix = getFirstHeader('x-forwarded-prefix');
--		const basePath = forwardedPrefix && isSafeBasePath(forwardedPrefix) ? forwardedPrefix : this._basePath;
-+		const basePath = vscodeBase || (forwardedPrefix && isSafeBasePath(forwardedPrefix) ? forwardedPrefix : this._basePath);
++		const basePath = vscodeBase || this._getEffectiveBasePath(req);
  
  		const queryConnectionTokens = parsedUrl.searchParams.getAll(connectionTokenQueryName);
  		if (queryConnectionTokens.length === 1) {
-@@ -345,10 +347,14 @@ export class WebClientServer {
+@@ -368,10 +370,14 @@ export class WebClientServer {
  		};
  
  		const useTestResolver = (!this._environmentService.isBuilt && !!this._environmentService.args['use-test-resolver']);
@@ -143,12 +142,12 @@ Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
  		let remoteAuthority = (
  			useTestResolver
  				? 'test+test'
--				: (getFirstHeader('x-original-host') || getFirstHeader('x-forwarded-host') || req.headers.host)
+-				: (this._getFirstHeader(req, 'x-original-host') || this._getFirstHeader(req, 'x-forwarded-host') || req.headers.host)
 +				: 'remote'
  		);
  		if (!remoteAuthority) {
  			return serveError(req, res, 400, `Bad request.`);
-@@ -395,6 +401,7 @@ export class WebClientServer {
+@@ -418,6 +424,7 @@ export class WebClientServer {
  
  		const productConfiguration: Partial<Mutable<IProductConfiguration>> = {
  			codeServerVersion: this._productService.codeServerVersion,
@@ -156,7 +155,7 @@ Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
  			embedderIdentifier: 'server-distro',
  			voiceWsUrl: this._productService.voiceWsUrl,
  			extensionsGallery: this._webExtensionResourceUrlTemplate && this._productService.extensionsGallery ? {
-@@ -446,7 +453,9 @@ export class WebClientServer {
+@@ -469,7 +476,9 @@ export class WebClientServer {
  			WORKBENCH_WEB_BASE_URL: staticRoute,
  			WORKBENCH_NLS_URL,
  			WORKBENCH_NLS_FALLBACK_URL: `${staticRoute}/out/nls.messages.js`,
@@ -167,7 +166,7 @@ Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
  		};
  
  		// DEV ---------------------------------------------------------------------------------------
-@@ -542,3 +551,70 @@ export class WebClientServer {
+@@ -578,3 +587,70 @@ export class WebClientServer {
  		return void res.end(data);
  	}
  }
@@ -242,7 +241,7 @@ Index: code-server/lib/vscode/src/vs/base/common/product.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/base/common/product.ts
 +++ code-server/lib/vscode/src/vs/base/common/product.ts
-@@ -98,6 +98,7 @@ export interface IDictationRuntimeProduc
+@@ -118,6 +118,7 @@ export interface IDictationRuntimeProduc
  
  export interface IProductConfiguration {
  	readonly codeServerVersion?: string

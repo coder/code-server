@@ -7,7 +7,7 @@
 
 # On some CPU architectures (notably node/uname "armv7l", default on Raspberry Pis),
 # different package managers have different labels for the same CPU (deb=armhf, rpm=armhfp).
-# This function returns the overriden arch on platforms
+# This function returns the overridden arch on platforms
 # with alternate labels, or the same arch otherwise.
 get_nfpm_arch() {
   local PKG_FORMAT="${1:-}"

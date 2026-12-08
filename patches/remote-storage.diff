@@ -84,7 +84,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
 +++ code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
-@@ -66,6 +66,7 @@ export const serverOptions: OptionDescri
+@@ -64,6 +64,7 @@ export const serverOptions: OptionDescri
  	'disable-experiments': OPTIONS['disable-experiments'],
  	'disable-workspace-trust': OPTIONS['disable-workspace-trust'],
  	'file-watcher-polling': { type: 'string', deprecates: ['fileWatcherPolling'] },
@@ -92,7 +92,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverEnvironmentService.ts
  	'log': OPTIONS['log'],
  	'logsPath': OPTIONS['logsPath'],
  	'force-disable-user-env': OPTIONS['force-disable-user-env'],
-@@ -212,6 +213,7 @@ export interface ServerParsedArgs {
+@@ -211,6 +212,7 @@ export interface ServerParsedArgs {
  	'logsPath'?: string;
  
  	'force-disable-user-env'?: boolean;
@@ -104,7 +104,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverServices.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/serverServices.ts
 +++ code-server/lib/vscode/src/vs/server/node/serverServices.ts
-@@ -106,6 +106,10 @@ import { McpManagementChannel } from '..
+@@ -110,6 +110,10 @@ import { McpManagementChannel } from '..
  import { AllowedMcpServersService } from '../../platform/mcp/common/allowedMcpServersService.js';
  import { IMcpGalleryManifestService } from '../../platform/mcp/common/mcpGalleryManifest.js';
  import { McpGalleryManifestIPCService } from '../../platform/mcp/common/mcpGalleryManifestServiceIpc.js';
@@ -115,7 +115,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverServices.ts
  import { SANDBOX_HELPER_CHANNEL_NAME, SandboxHelperChannel } from '../../platform/sandbox/common/sandboxHelperIpc.js';
  import { SandboxHelperService } from '../../platform/sandbox/node/sandboxHelper.js';
  
-@@ -244,6 +248,21 @@ export async function setupServerService
+@@ -248,6 +252,21 @@ export async function setupServerService
  	services.set(IMcpGatewayService, new SyncDescriptor(McpGatewayService));
  
  	const instantiationService: IInstantiationService = new InstantiationService(services);
@@ -137,7 +137,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverServices.ts
  	services.set(ILanguagePackService, instantiationService.createInstance(NativeLanguagePackService));
  
  	const ptyHostStarter = instantiationService.createInstance(
-@@ -446,6 +465,7 @@ export async function setupServerService
+@@ -420,6 +439,7 @@ export async function setupServerService
  
  		const languagePackChannel = ProxyChannel.fromService<RemoteAgentConnectionContext>(accessor.get(ILanguagePackService), disposables);
  		socketServer.registerChannel('languagePacks', languagePackChannel);
@@ -149,7 +149,7 @@ Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/webClientServer.ts
 +++ code-server/lib/vscode/src/vs/server/node/webClientServer.ts
-@@ -451,7 +451,8 @@ export class WebClientServer {
+@@ -474,7 +474,8 @@ export class WebClientServer {
  			folderUri: resolveWorkspaceURI(this._environmentService.args['default-folder']),
  			workspaceUri: resolveWorkspaceURI(this._environmentService.args['default-workspace']),
  			productConfiguration,
@@ -187,7 +187,7 @@ Index: code-server/lib/vscode/src/vs/workbench/browser/web.main.ts
  import { IStorageService } from '../../platform/storage/common/storage.js';
  import { toLocalISOString } from '../../base/common/date.js';
  import { isWorkspaceToOpen, isFolderToOpen } from '../../platform/window/common/window.js';
-@@ -488,7 +489,7 @@ export class BrowserMain extends Disposa
+@@ -489,7 +490,7 @@ export class BrowserMain extends Disposa
  				serviceCollection.set(IWorkbenchConfigurationService, service);
  				return service;
  			}),
@@ -196,7 +196,7 @@ Index: code-server/lib/vscode/src/vs/workbench/browser/web.main.ts
  				serviceCollection.set(IStorageService, service);
  				return service;
  			})
-@@ -613,7 +614,21 @@ export class BrowserMain extends Disposa
+@@ -614,7 +615,21 @@ export class BrowserMain extends Disposa
  		}));
  	}
  
@@ -223,7 +223,7 @@ Index: code-server/lib/vscode/src/vs/sessions/browser/web.main.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/sessions/browser/web.main.ts
 +++ code-server/lib/vscode/src/vs/sessions/browser/web.main.ts
-@@ -51,9 +51,9 @@ export class SessionsBrowserMain extends
+@@ -52,9 +52,9 @@ export class SessionsBrowserMain extends
  		_workspace: IAnyWorkspaceIdentifier,
  		environmentService: IBrowserWorkbenchEnvironmentService,
  		userDataProfileService: IUserDataProfileService,
@@ -235,7 +235,7 @@ Index: code-server/lib/vscode/src/vs/sessions/browser/web.main.ts
  		uriIdentityService: IUriIdentityService,
  		policyService: IPolicyService,
  		logService: ILogService,
-@@ -94,7 +94,7 @@ export class SessionsBrowserMain extends
+@@ -95,7 +95,7 @@ export class SessionsBrowserMain extends
  		serviceCollection.set(IWorkbenchConfigurationService, configurationService);
  
  		// Storage
