@@ -262,6 +262,12 @@ describe("http", () => {
       expect(http.getCookieDomain("8080.example.com", [])).toBe("8080.example.com")
     })
 
+    it("should only use a proxy domain the host is on", () => {
+      expect(http.getCookieDomain("vscode.example.com", ["{{port}}.code.example.com"])).toBe("vscode.example.com")
+      expect(http.getCookieDomain("notexample.com", ["{{port}}.example.com"])).toBe("notexample.com")
+      expect(http.getCookieDomain("8080.code.example.com", ["{{port}}.code.example.com"])).toBe("code.example.com")
+    })
+
     it("should not set a domain for localhost or IP addresses", () => {
       const proxyDomains = ["{{port}}.example.com"]
       expect(http.getCookieDomain("localhost:8080", proxyDomains)).toBe(undefined)

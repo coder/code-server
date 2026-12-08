@@ -431,7 +431,7 @@ install_npm() {
 
   if command_exists "$NPM_PATH"; then
     sh_c="sh_c"
-    if [ ! "${DRY_RUN-}" ] && [ ! -w "$(NPM_PATH config get prefix)" ]; then
+    if [ ! "${DRY_RUN-}" ] && [ ! -w "$("$NPM_PATH" config get prefix)" ]; then
       sh_c="sudo_sh_c"
     fi
     echoh "Installing with npm."
