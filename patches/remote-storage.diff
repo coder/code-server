@@ -115,7 +115,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverServices.ts
  import { SANDBOX_HELPER_CHANNEL_NAME, SandboxHelperChannel } from '../../platform/sandbox/common/sandboxHelperIpc.js';
  import { SandboxHelperService } from '../../platform/sandbox/node/sandboxHelper.js';
  
-@@ -248,6 +252,21 @@ export async function setupServerService
+@@ -246,6 +250,21 @@ export async function setupServerService
  	services.set(IMcpGatewayService, new SyncDescriptor(McpGatewayService));
  
  	const instantiationService: IInstantiationService = new InstantiationService(services);
@@ -137,7 +137,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverServices.ts
  	services.set(ILanguagePackService, instantiationService.createInstance(NativeLanguagePackService));
  
  	const ptyHostStarter = instantiationService.createInstance(
-@@ -420,6 +439,7 @@ export async function setupServerService
+@@ -418,6 +437,7 @@ export async function setupServerService
  
  		const languagePackChannel = ProxyChannel.fromService<RemoteAgentConnectionContext>(accessor.get(ILanguagePackService), disposables);
  		socketServer.registerChannel('languagePacks', languagePackChannel);
