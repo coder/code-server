@@ -161,3 +161,18 @@ function should-use-standalone() {
 @test "$SCRIPT_NAME: debian amd64 --method standalone" {
   should-use-standalone "debian" "amd64" "linux"
 }
+
+# The npm prefix check should only escalate when the prefix is not writable.
+@test "$SCRIPT_NAME: npm without root when the npm prefix is writable" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$bin" "$BATS_TEST_TMPDIR/prefix"
+  printf '#!/bin/sh\n[ "$*" = "config get prefix" ] && echo "%s"\nexit 0\n' "$BATS_TEST_TMPDIR/prefix" > "$bin/npm"
+  printf '#!/bin/sh\necho 1000\n' > "$bin/id"
+  for cmd in sudo doas su; do
+    printf '#!/bin/sh\nexit 1\n' > "$bin/$cmd"
+  done
+  chmod +x "$bin"/*
+  HOME="$BATS_TEST_TMPDIR" PATH="$bin:$PATH" DISTRO=alpine ARCH=amd64 OS=linux run "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [[ "$output" = *"+ npm install -g code-server@$VERSION"* ]]
+}
