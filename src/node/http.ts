@@ -245,7 +245,8 @@ export const getCookieDomain = (host: string, proxyDomains: string[]): string | 
     if (!domain || domain.includes("{{")) {
       return
     }
-    if (host.endsWith(domain) && domain.length < host.length) {
+    // Match whole labels only: vscode.example.com is not on code.example.com.
+    if (host.endsWith(`.${domain}`)) {
       host = domain
     }
   })
