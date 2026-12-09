@@ -104,7 +104,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverServices.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/serverServices.ts
 +++ code-server/lib/vscode/src/vs/server/node/serverServices.ts
-@@ -110,6 +110,10 @@ import { McpManagementChannel } from '..
+@@ -107,6 +107,10 @@ import { McpManagementChannel } from '..
  import { AllowedMcpServersService } from '../../platform/mcp/common/allowedMcpServersService.js';
  import { IMcpGalleryManifestService } from '../../platform/mcp/common/mcpGalleryManifest.js';
  import { McpGalleryManifestIPCService } from '../../platform/mcp/common/mcpGalleryManifestServiceIpc.js';
@@ -115,8 +115,8 @@ Index: code-server/lib/vscode/src/vs/server/node/serverServices.ts
  import { SANDBOX_HELPER_CHANNEL_NAME, SandboxHelperChannel } from '../../platform/sandbox/common/sandboxHelperIpc.js';
  import { SandboxHelperService } from '../../platform/sandbox/node/sandboxHelper.js';
  
-@@ -246,6 +250,21 @@ export async function setupServerService
- 	services.set(IMcpGatewayService, new SyncDescriptor(McpGatewayService));
+@@ -242,6 +246,21 @@ export async function setupServerService
+ 	services.set(INativeMcpDiscoveryHelperService, new SyncDescriptor(NativeMcpDiscoveryHelperService));
  
  	const instantiationService: IInstantiationService = new InstantiationService(services);
 +	// Reuse the Electron storage service on the remote. The server has no
@@ -137,7 +137,7 @@ Index: code-server/lib/vscode/src/vs/server/node/serverServices.ts
  	services.set(ILanguagePackService, instantiationService.createInstance(NativeLanguagePackService));
  
  	const ptyHostStarter = instantiationService.createInstance(
-@@ -418,6 +437,7 @@ export async function setupServerService
+@@ -438,6 +457,7 @@ export async function setupServerService
  
  		const languagePackChannel = ProxyChannel.fromService<RemoteAgentConnectionContext>(accessor.get(ILanguagePackService), disposables);
  		socketServer.registerChannel('languagePacks', languagePackChannel);
@@ -187,7 +187,7 @@ Index: code-server/lib/vscode/src/vs/workbench/browser/web.main.ts
  import { IStorageService } from '../../platform/storage/common/storage.js';
  import { toLocalISOString } from '../../base/common/date.js';
  import { isWorkspaceToOpen, isFolderToOpen } from '../../platform/window/common/window.js';
-@@ -489,7 +490,7 @@ export class BrowserMain extends Disposa
+@@ -488,7 +489,7 @@ export class BrowserMain extends Disposa
  				serviceCollection.set(IWorkbenchConfigurationService, service);
  				return service;
  			}),
@@ -196,7 +196,7 @@ Index: code-server/lib/vscode/src/vs/workbench/browser/web.main.ts
  				serviceCollection.set(IStorageService, service);
  				return service;
  			})
-@@ -614,7 +615,21 @@ export class BrowserMain extends Disposa
+@@ -613,7 +614,21 @@ export class BrowserMain extends Disposa
  		}));
  	}
  
@@ -223,7 +223,7 @@ Index: code-server/lib/vscode/src/vs/sessions/browser/web.main.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/sessions/browser/web.main.ts
 +++ code-server/lib/vscode/src/vs/sessions/browser/web.main.ts
-@@ -52,9 +52,9 @@ export class SessionsBrowserMain extends
+@@ -51,9 +51,9 @@ export class SessionsBrowserMain extends
  		_workspace: IAnyWorkspaceIdentifier,
  		environmentService: IBrowserWorkbenchEnvironmentService,
  		userDataProfileService: IUserDataProfileService,
@@ -235,7 +235,7 @@ Index: code-server/lib/vscode/src/vs/sessions/browser/web.main.ts
  		uriIdentityService: IUriIdentityService,
  		policyService: IPolicyService,
  		logService: ILogService,
-@@ -95,7 +95,7 @@ export class SessionsBrowserMain extends
+@@ -94,7 +94,7 @@ export class SessionsBrowserMain extends
  		serviceCollection.set(IWorkbenchConfigurationService, configurationService);
  
  		// Storage

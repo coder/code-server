@@ -68,20 +68,20 @@ Index: code-server/lib/vscode/src/vs/workbench/services/configuration/browser/co
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/workbench/services/configuration/browser/configurationService.ts
 +++ code-server/lib/vscode/src/vs/workbench/services/configuration/browser/configurationService.ts
-@@ -155,8 +155,10 @@ export class WorkspaceService extends Di
- 		this.workspaceConfiguration = this._register(new WorkspaceConfiguration(configurationCache, fileService, uriIdentityService, logService));
+@@ -161,8 +161,10 @@ export class WorkspaceService extends Di
  		this._register(this.workspaceConfiguration.onDidUpdateConfiguration(fromCache => {
- 			this.onWorkspaceConfigurationChanged(fromCache).then(() => {
+ 			this.workspaceEditingQueue.queue(async () => {
+ 				await this.onWorkspaceConfigurationChanged(fromCache);
 -				this.workspace.initialized = this.workspaceConfiguration.initialized;
 -				this.checkAndMarkWorkspaceComplete(fromCache);
 +				if (this.workspace) { // The workspace may not have been created yet.
 +					this.workspace.initialized = this.workspaceConfiguration.initialized;
 +					this.checkAndMarkWorkspaceComplete(fromCache);
 +				}
- 			});
+ 			}).catch(onUnexpectedError);
  		}));
  
-@@ -617,6 +619,10 @@ export class WorkspaceService extends Di
+@@ -660,6 +662,10 @@ export class WorkspaceService extends Di
  
  	private async createMultiFolderWorkspace(workspaceIdentifier: IWorkspaceIdentifier): Promise<Workspace> {
  		await this.workspaceConfiguration.initialize({ id: workspaceIdentifier.id, configPath: workspaceIdentifier.configPath }, this.isWorkspaceTrusted);
@@ -92,8 +92,8 @@ Index: code-server/lib/vscode/src/vs/workbench/services/configuration/browser/co
  		const workspaceConfigPath = workspaceIdentifier.configPath;
  		const workspaceFolders = toWorkspaceFolders(this.workspaceConfiguration.getFolders(), workspaceConfigPath, this.uriIdentityService.extUri);
  		const workspaceId = workspaceIdentifier.id;
-@@ -662,6 +668,10 @@ export class WorkspaceService extends Di
- 			previousFolders = this.workspace.folders;
+@@ -710,6 +716,10 @@ export class WorkspaceService extends Di
+ 			previousWorkspace = new Workspace(this.workspace.id, previousFolders, this.workspace.transient, this.workspace.configuration, uri => this.uriIdentityService.extUri.ignorePathCasing(uri), this.workspace.name, previousUri);
  			this.workspace.update(workspace);
  		} else {
 +			// The live configuration may have replaced the cache after this workspace was created.

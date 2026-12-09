@@ -22,6 +22,12 @@ Code v99.99.999
 
 ## Unreleased
 
+Code v1.150.0
+
+### Changed
+
+- Update to Code 1.150.0
+
 ## [4.149.1](https://github.com/coder/code-server/releases/tag/v4.149.1) - 2026-12-09
 
 Code v1.149.1
