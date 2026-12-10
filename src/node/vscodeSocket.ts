@@ -76,7 +76,7 @@ export async function makeEditorSessionManagerServer(
 
   const server = http.createServer(router)
   try {
-    await listen(server, { socket: codeServerSocketPath })
+    await listen(server, { "socket-path": codeServerSocketPath })
   } catch (e) {
     logger.warn(`Could not create socket at ${codeServerSocketPath}`)
   }

@@ -58,6 +58,7 @@ export interface UserProvidedCodeArgs {
   "disable-proxy"?: boolean
   "reconnection-grace-time"?: string
   "session-socket"?: string
+  "server-base-path"?: string
   "cookie-suffix"?: string
   "cookie-max-age-seconds"?: number
   "link-protection-trusted-domains"?: string[]
@@ -87,7 +88,7 @@ export interface UserProvidedArgs extends UserProvidedCodeArgs {
   log?: LogLevel
   open?: boolean
   "bind-addr"?: string
-  socket?: string
+  "socket-path"?: string
   "socket-fd"?: number
   "socket-mode"?: string
   "trusted-origins"?: string[]
@@ -255,7 +256,11 @@ export const options: Options<Required<UserProvidedArgs>> = {
   host: { type: "string", description: "" },
   port: { type: "number", description: "" },
 
-  socket: { type: "string", path: true, description: "Path to a socket (bind-addr will be ignored)." },
+  "socket-path": { type: "string", path: true, description: "The path to a socket file for the server to listen to." },
+  "server-base-path": {
+    type: "string",
+    description: "The path under which the web UI and the code server is provided. Defaults to '/'.",
+  },
   "socket-fd": {
     type: "number",
     description: "File descriptor of a pre-bound, listening socket to use (for systemd socket activation).",
@@ -579,6 +584,7 @@ export interface DefaultedArgs extends ConfigArgs {
   }
   host: string
   port: number
+  "server-base-path"?: string
   "proxy-domain": string[]
   verbose: boolean
   usingEnvPassword: boolean
@@ -592,12 +598,44 @@ export interface DefaultedArgs extends ConfigArgs {
 }
 
 /**
+ * Normalize and validate the server base path.
+ * Returns undefined for an empty or root path.
+ */
+const normalizeServerBasePath = (raw?: string): string | undefined => {
+  if (raw === undefined) {
+    return undefined
+  }
+
+  const value = raw.trim()
+  if (!value || value === "/") {
+    return undefined
+  }
+
+  const normalized = (value.startsWith("/") ? value : `/${value}`).replace(/\/+$/, "")
+  if (
+    !normalized ||
+    normalized.startsWith("//") ||
+    normalized.includes("//") ||
+    /[?#\\\u0000-\u001f\u007f]/.test(normalized) ||
+    normalized
+      .split("/")
+      .slice(1)
+      .some((segment) => !segment || segment === "." || segment === "..")
+  ) {
+    throw new Error(`Invalid --server-base-path: ${raw}`)
+  }
+
+  return normalized
+}
+
+/**
  * Take CLI and config arguments (optional) and return a single set of arguments
  * with the defaults set. Arguments from the CLI are prioritized over config
  * arguments.
  */
 export async function setDefaults(cliArgs: UserProvidedArgs, configArgs?: ConfigArgs): Promise<DefaultedArgs> {
   const args = Object.assign({}, configArgs || {}, cliArgs)
+  args["server-base-path"] = normalizeServerBasePath(args["server-base-path"])
 
   if (!args["user-data-dir"]) {
     args["user-data-dir"] = paths.data
