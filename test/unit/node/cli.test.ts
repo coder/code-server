@@ -92,7 +92,7 @@ describe("parser", () => {
 
           "--open",
 
-          "--socket=mumble",
+          "--socket-path=mumble",
 
           "--socket-mode=777",
 
@@ -152,7 +152,7 @@ describe("parser", () => {
       log: "error",
       open: true,
       port: 8081,
-      socket: path.resolve("mumble"),
+      "socket-path": path.resolve("mumble"),
       "socket-mode": "777",
       verbose: true,
       "app-name": "custom instance name",
@@ -306,10 +306,10 @@ describe("parser", () => {
   })
 
   it("should not allow option-like values", () => {
-    expect(() => parse(["--socket", "--socket-path-value"])).toThrowError(/--socket requires a value/)
+    expect(() => parse(["--socket-path", "--socket-path-value"])).toThrowError(/--socket-path requires a value/)
     // If you actually had a path like this you would do this instead:
-    expect(parse(["--socket", "./--socket-path-value"])).toEqual({
-      socket: path.resolve("--socket-path-value"),
+    expect(parse(["--socket-path", "./--socket-path-value"])).toEqual({
+      "socket-path": path.resolve("--socket-path-value"),
     })
     expect(() => parse(["--cert", "--socket-path-value"])).toThrowError(/Unknown option --socket-path-value/)
   })

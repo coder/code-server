@@ -93,7 +93,7 @@ describe("createApp", () => {
   it("should unlink a socket before listening on the socket", async () => {
     await promises.writeFile(tmpFilePath, "")
     const defaultArgs = await setDefaults({
-      socket: tmpFilePath,
+      "socket-path": tmpFilePath,
     })
 
     const app = await createApp(defaultArgs)
@@ -104,7 +104,7 @@ describe("createApp", () => {
 
   it("should change the file mode of a socket", async () => {
     const defaultArgs = await setDefaults({
-      socket: tmpFilePath,
+      "socket-path": tmpFilePath,
       "socket-mode": "777",
     })
 
@@ -249,7 +249,7 @@ describe("listen", () => {
   it("should throw an error if a directory is passed in instead of a file", async () => {
     const errorMessage = "EISDIR: illegal operation on a directory, unlink"
     const port = await getAvailablePort()
-    const mockArgs = { port, host: "0.0.0.0", socket: tmpDirPath }
+    const mockArgs = { port, host: "0.0.0.0", "socket-path": tmpDirPath }
 
     try {
       await listen(mockServer, mockArgs)
@@ -293,7 +293,7 @@ describe("listen (socket-fd)", () => {
 
   it("isFdOpts detects a numeric socket-fd", () => {
     expect(isFdOpts({ "socket-fd": 3 })).toBe(true)
-    expect(isFdOpts({ socket: "/tmp/x.sock" } as any)).toBe(false)
+    expect(isFdOpts({ "socket-path": "/tmp/x.sock" } as any)).toBe(false)
   })
 
   it("listens on an inherited fd without unlinking", async () => {

@@ -172,11 +172,19 @@ export const runCodeServer = async (
 
   const app = await createApp(args)
   const protocol = args.cert ? "https" : "http"
+  const isSocket = Boolean(args["socket-path"]);
   const serverAddress = ensureAddress(app.server, protocol, args["socket-fd"])
+  const basePath = args["server-base-path"] ? `${args["server-base-path"]}/` : "/"
   const { disposeRoutes, heart } = await register(app, args)
 
   logger.info(`Using config file ${args.config}`)
-  logger.info(`${protocol.toUpperCase()} server listening on ${serverAddress.toString()}`)
+  if (isSocket) {
+    logger.info(`  - Web UI served over Unix socket ${args["socket-path"]} at path \`${basePath}\``)
+  } else {
+    const webUiAddress = new URL(basePath, serverAddress)
+    logger.info(`  - Web UI available at ${webUiAddress.toString()}`)
+  }
+
   if (args.auth === AuthType.Password) {
     logger.info("  - Authentication is enabled")
     if (args.usingEnvPassword) {

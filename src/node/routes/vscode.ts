@@ -9,7 +9,7 @@ import * as path from "path"
 import { logError } from "../../common/util"
 import { CodeArgs, toCodeArgs } from "../cli"
 import { isDevMode, vsRootPath } from "../constants"
-import { authenticated, ensureAuthenticated, ensureOrigin, redirect, replaceTemplates, self } from "../http"
+import { authenticated, ensureAuthenticated, ensureOrigin, redirect, replaceTemplates, getInternalOriginalUrl, withInternalOriginalUrl } from "../http"
 import { SocketProxyProvider } from "../socket"
 import { isFile } from "../util"
 import { type WebsocketRequest, Router as WsRouter } from "../wsRouter"
@@ -122,7 +122,8 @@ router.get("/", ensureVSCodeLoaded, async (req, res, next) => {
   const FOLDER_OR_WORKSPACE_WAS_CLOSED = req.query.ew
 
   if (!isAuthenticated) {
-    const to = self(req)
+    // Keep the post-login return target relative to the app, without the public server base path.
+    const to = getInternalOriginalUrl(req).split("?")[0]
     return redirect(req, res, "login", {
       to: to !== "/" ? to : undefined,
     })
@@ -135,7 +136,8 @@ router.get("/", ensureVSCodeLoaded, async (req, res, next) => {
     const IGNORE_LAST_OPENED = req.args["ignore-last-opened"]
     const HAS_LAST_OPENED_FOLDER_OR_WORKSPACE = lastOpened.folder || lastOpened.workspace
     const HAS_FOLDER_OR_WORKSPACE_FROM_CLI = req.args._.length > 0
-    const to = self(req)
+    // Keep the restore target relative to the app when redirecting to the last opened folder or workspace.
+    const to = getInternalOriginalUrl(req).split("?")[0]
 
     let folder = undefined
     let workspace = undefined
@@ -252,7 +254,7 @@ router.post("/mint-key", ensureAuthenticated, async (req, res) => {
 })
 
 router.all(/.*/, ensureAuthenticated, ensureVSCodeLoaded, async (req, res) => {
-  vscodeServer!.handleRequest(req, res)
+  await withInternalOriginalUrl(req, () => vscodeServer!.handleRequest(req, res))
 })
 
 const socketProxyProvider = new SocketProxyProvider()

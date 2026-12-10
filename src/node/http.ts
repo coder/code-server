@@ -46,7 +46,7 @@ declare global {
 }
 
 export const createClientConfiguration = (req: express.Request): ClientConfiguration => {
-  const base = relativeRoot(req.originalUrl)
+  const base = relativeRoot(getInternalOriginalUrl(req))
 
   return {
     base,
@@ -166,13 +166,54 @@ export const relativeRoot = (originalUrl: string): string => {
 }
 
 /**
+ * Strip the externally visible server base path from a request URL.
+ *
+ * The server base path (e.g. /app/code) is part of the externally visible URL,
+ * but must not be included in the internal VS Code URL.
+ * Preserves the query string and returns the original URL if no stripping is needed.
+ */
+export const getInternalOriginalUrl = (req: express.Request): string => {
+  const originalUrl = req.originalUrl
+  const basePath = req.args?.["server-base-path"]
+
+  // No sub-path deployment: nothing to strip.
+  if (!basePath) {
+    return originalUrl
+  }
+
+  const queryIndex = originalUrl.indexOf("?")
+  const pathname = queryIndex === -1 ? originalUrl : originalUrl.slice(0, queryIndex)
+  const query = queryIndex === -1 ? "" : originalUrl.slice(queryIndex)
+  if (pathname === basePath) {
+    return `/${query}`
+  }
+  if (pathname.startsWith(`${basePath}/`)) {
+    return `${pathname.slice(basePath.length)}${query}`
+  }
+  return originalUrl
+}
+
+/** Run a handler with the URL relative to the server base path. */
+export const withInternalOriginalUrl = async <T>(req: express.Request, handler: () => T | Promise<T>): Promise<T> => {
+  const originalUrl = req.originalUrl
+  req.originalUrl = getInternalOriginalUrl(req)
+  try {
+    return await handler()
+  } finally {
+    req.originalUrl = originalUrl
+  }
+}
+
+/**
  * A helper function to construct a redirect path based on
  * an Express Request, query and a path to redirect to.
  *
  * Redirect path is relative to `/${to}`.
  */
 export const constructRedirectPath = (req: express.Request, query: qs.ParsedQs, to: string): string => {
-  const relativePath = normalize(`${relativeRoot(req.originalUrl)}/${to}`, true)
+  const relativeDepth = relativeRoot(getInternalOriginalUrl(req))
+
+  const relativePath = normalize(`${relativeDepth}/${to}`, true)
   // %2f or %2F are both equalivent to an encoded slash /
   const queryString = qs.stringify(query).replace(/%2[fF]/g, "/")
   const redirectPath = `${relativePath}${queryString ? `?${queryString}` : ""}`
@@ -339,7 +380,8 @@ export const getCookieOptions = (req: express.Request): express.CookieOptions =>
  * Return the full path to the current page, preserving any trailing slash.
  */
 export const self = (req: express.Request): string => {
-  return normalize(`${req.baseUrl}${req.originalUrl.endsWith("/") ? "/" : ""}`, true)
+  const pathname = req.originalUrl.split("?", 1)[0]
+  return normalize(`${req.baseUrl}${pathname.endsWith("/") ? "/" : ""}`, true)
 }
 
 function getFirstHeader(req: http.IncomingMessage, headerName: string): string | undefined {
@@ -357,7 +399,7 @@ export function ensureOrigin(req: express.Request, _?: express.Response, next?: 
       next()
     }
   } catch (error) {
-    logger.debug(`${error instanceof Error ? error.message : error}; blocking request to ${req.originalUrl}`)
+    logger.debug(`${error instanceof Error ? error.message : error}; blocking WebSocket request to ${req.path}`)
     throw new HttpError("Forbidden", HttpCode.Forbidden)
   }
 }
