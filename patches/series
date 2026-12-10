@@ -23,6 +23,8 @@ display-language.diff
 trusted-domains.diff
 signature-verification.diff
 app-name.diff
+copilot-background-byok.diff
+copilot-agenthost-session-changes.diff
 remote-storage.diff
 remote-secret-storage.diff
 disable-file-cache.diff
