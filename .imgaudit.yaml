@@ -1,0 +1,8 @@
+# Advisory only: report findings without failing CI.
+fail-on: none
+
+# code-server publishes its own image; audit it via the upstream scan
+# (.github/workflows/trivy-docker.yaml) rather than as a dependency here.
+ignore-images:
+  - docker.io/codercom/code-server*
+  - ghcr.io/coder/code-server*
