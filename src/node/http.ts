@@ -467,6 +467,29 @@ function addForwardedPort(req: express.Request, host: string): string {
 }
 
 /**
+ * Get a value by key from the Forwarded header.  In the case of multiple values
+ * appended by multiple proxies, the first match is returned.  In the case of
+ * multiple headers, only the first is used.
+ */
+function getForwardedValue(req: express.Request, target: string): string | undefined {
+  const forwardedRaw = getFirstHeader(req, "forwarded")
+  if (forwardedRaw) {
+    // The Forwarded header contains semicolon-separated key=value pairs like:
+    // by=<identifier>;for=<identifier>;host=<host>;proto=<http|https>
+    // There can also be multiple Forwarded entries separated by comma.
+    for (const part of forwardedRaw.split(/[;,]/)) {
+      const [key, valueRaw] = splitOnFirstEquals(part)
+      // Values can be quoted, like host="example.com:8080" (RFC 7239).
+      const value = valueRaw?.replace(/^\s*"(.*)"\s*$/, "$1")
+      if (key.trim().toLowerCase() === target && value) {
+        return value.trim().toLowerCase()
+      }
+    }
+  }
+  return undefined
+}
+
+/**
  * Get the host from headers.  It will be trimmed and lowercased.
  *
  * If `withForwardedPort` is set and the host comes from X-Forwarded-Host
@@ -474,17 +497,9 @@ function addForwardedPort(req: express.Request, host: string): string {
  */
 export function getHost(req: express.Request, withForwardedPort = false): string | undefined {
   // Honor Forwarded if present.
-  const forwardedRaw = getFirstHeader(req, "forwarded")
-  if (forwardedRaw) {
-    const parts = forwardedRaw.split(/[;,]/)
-    for (let i = 0; i < parts.length; ++i) {
-      const [key, value] = splitOnFirstEquals(parts[i])
-      // Values can be quoted, like host="example.com:8080" (RFC 7239).
-      const host = value?.replace(/^\s*"(.*)"\s*$/, "$1")
-      if (key.trim().toLowerCase() === "host" && host) {
-        return host.trim().toLowerCase()
-      }
-    }
+  const fHost = getForwardedValue(req, "host")
+  if (typeof fHost !== "undefined") {
+    return fHost
   }
 
   // Honor X-Forwarded-Host if present.  Some reverse proxies will set multiple
