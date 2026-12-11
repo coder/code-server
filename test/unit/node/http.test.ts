@@ -57,12 +57,12 @@ describe("http", () => {
       {
         origin: "http://localhost:8080",
         host: "",
-        expected: "no host headers",
+        expected: "host header is blank",
       },
       {
         origin: "http://localhost:8080",
         host: " ",
-        expected: "does not match",
+        expected: "host header is blank",
       },
       {
         origin: "http://localhost:8080",
@@ -146,7 +146,7 @@ describe("http", () => {
         ["host", test.host],
         ["x-forwarded-host", test.host],
         ["x-forwarded-host", `${test.host}, ${test.host}`],
-        ["forwarded", `for=127.0.0.1, host=${test.host}, proto=http`],
+        ["forwarded", `host=${test.host}, proto=http, for=127.0.0.1`],
         ["forwarded", `for=127.0.0.1;proto=http;host=${test.host}`],
         ["forwarded", `proto=http;host=${test.host}, for=127.0.0.1`],
         ["forwarded", `for="127.0.0.1:8080";proto=http;host="${test.host}"`],
@@ -243,94 +243,87 @@ describe("http", () => {
 
   describe("getCookieOptions", () => {
     ;[
-      {
-        headers: {},
-        secure: false,
-      },
-      {
-        headers: { "x-forwarded-proto": "" },
-        secure: false,
-      },
-      {
-        headers: { "x-forwarded-proto": " " },
-        secure: false,
-      },
-      {
-        headers: { "x-forwarded-proto": "http" },
-        secure: false,
-      },
-      {
-        headers: { "x-forwarded-proto": "invalid" },
-        secure: false,
-      },
-      {
-        headers: { "x-forwarded-proto": "https" },
-        secure: true,
-      },
-      {
-        headers: { "x-forwarded-proto": ["https", "http"] },
-        secure: true,
-      },
-      {
-        headers: { "x-forwarded-proto": ["invalid", "https"] },
-        secure: false,
-      },
-      {
-        headers: { forwarded: "for=127.0.0.1;host=test.com;proto=https;proto=http" },
-        secure: true,
-      },
-      {
-        headers: { forwarded: "for=127.0.0.1,host=test.com,proto=https,proto=http" },
-        secure: true,
-      },
-      {
-        headers: { forwarded: "for=127.0.0.1;host=test.com;proto=http;proto=https" },
-        secure: false,
-      },
-      {
-        headers: { forwarded: 'for=127.0.0.1; host=test.com; proto= " https " ; proto=invalid' },
-        secure: true,
-      },
-      {
-        headers: { forwarded: ["proto=https", "proto=http"] },
-        secure: true,
-      },
-      {
-        headers: { forwarded: ["proto=invalid", "proto=https"] },
-        secure: false,
-      },
-      {
-        headers: { "x-forwarded-proto": "invalid", forwarded: "proto=https" },
-        secure: true,
-      },
-      {
-        headers: { "x-forwarded-proto": "http", forwarded: "proto=https" },
-        secure: true,
-      },
-      {
-        headers: { "x-forwarded-proto": "https", forwarded: "proto=http" },
-        secure: false,
-      },
-      {
-        headers: { "x-forwarded-proto": "https", forwarded: "proto=invalid" },
-        secure: false,
-      },
-      {
-        headers: { "x-forwarded-proto": "https", forwarded: "proto=" },
-        secure: true,
-      },
-      {
-        headers: { "x-forwarded-proto": "https", forwarded: "proto= " },
-        secure: false,
-      },
-      {
-        headers: { "x-forwarded-proto": "invalid", forwarded: "proto=invalid" },
-        secure: false,
-      },
+      // No headers, defaults to http.
+      { secure: false },
+
+      // Invalid X-Forwarded-Proto values, defaults to http.
+      { xforward: "", secure: false },
+      { xforward: " ", secure: false },
+      { xforward: "http", secure: false },
+      { xforward: "invalid", secure: false },
+
+      // Invalid X-Forwarded-Proto, and only the first header is used.
+      { xForward: ["invalid", "https"], secure: false },
+      { xForward: "invalid,https", secure: false },
+
+      // Valid X-Forwarded-Proto, first value is used as-is.
+      { xForward: "https", secure: true },
+      { xForward: "HTTPS", secure: true },
+      { xForward: "http", secure: false },
+      { xForward: ["https", "http"], secure: true },
+      { xForward: ["http", "https"], secure: false },
+      { xForward: ["https", "invalid"], secure: true },
+      { xForward: "https,http", secure: true },
+      { xForward: "http,https", secure: false },
+      { xForward: "https,invalid", secure: true },
+
+      // Invalid Forwarded, and only the first value and header is used.
+      { forward: "proto=,proto=https", secure: false },
+      { forward: "proto= ,proto=https", secure: false },
+      { forward: "proto=;proto=https", secure: false },
+      { forward: "proto= ;proto=https", secure: false },
+      { forward: ["proto=", "proto=https"], secure: false },
+      { forward: ["proto= ", "proto=https"], secure: false },
+
+      // Valid Forwarded, and only the first value and header is used.
+      { forward: "proto=http", secure: false },
+      { forward: "proto=https", secure: true },
+      { forward: "proto=HTTPS", secure: true },
+      { forward: ["proto=https", "proto=http"], secure: true },
+      { forward: ["proto=http", "proto=https"], secure: false },
+      { forward: ["proto=https", "proto=invalid"], secure: true },
+      { forward: "proto=https,proto=http", secure: true },
+      { forward: "proto=http,proto=https", secure: false },
+      { forward: "proto=https,proto=invalid", secure: true },
+      { forward: "proto=https;proto=http", secure: true },
+      { forward: "proto=http;proto=https", secure: false },
+      { forward: "proto=https;proto=invalid", secure: true },
+
+      // Forwarded value is trimmed and quoted values work.
+      { forward: 'proto="https"', secure: true },
+      { forward: "proto= https ", secure: true },
+      { forward: 'proto= " https " ', secure: true },
+
+      // Proto is found among multiple Forwarded keys, but still only in the
+      // first header.
+      { forward: "for=127.0.0.1;host=test.com;proto=https", secure: true },
+      { forward: "for=127.0.0.1;host=test.com,proto=https", secure: false },
+      { forward: "proto=https,for=127.0.0.1;host=test.com", secure: true },
+      { forward: "host=test.com ; proto= https ; for=127.0.0.1", secure: true },
+
+      // Prefer Forwarded over X-Forwarded-Proto.
+      { xForward: "invalid", forward: "proto=https", secure: true },
+      { xForward: "http", forward: "proto=https", secure: true },
+      { xForward: "https", forward: "proto=http", secure: false },
+
+      // Fall back to X-Forwarded-Proto when Forwarded is invalid.
+      { xForward: "https", forwarded: "proto=invalid", secure: true },
+      { xForward: "https", forwarded: "proto=", secure: true },
+      { xForward: "https", forwarded: "proto= ", secure: true },
+
+      // Default to http when both headers are invalid.
+      { xForward: "invalid", forward: "proto=invalid", secure: false },
     ].forEach((test) => {
-      it(JSON.stringify(test.headers), () => {
+      const headers: Record<string, string | string[]> = {}
+      if (typeof test.xForward !== "undefined") {
+        headers["x-forwarded-proto"] = test.xForward
+      }
+      if (typeof test.forward !== "undefined") {
+        headers["forwarded"] = test.forward
+      }
+      it(JSON.stringify(headers), () => {
         const req = getMockReq({
-          headers: test.headers,
+          headers,
           args: {},
         })
         expect(http.getCookieOptions(req).secure).toBe(test.secure)
