@@ -1,3 +1,4 @@
+import * as argon2 from "argon2"
 import * as cp from "child_process"
 import { promises as fs } from "fs"
 import * as os from "os"
@@ -115,44 +116,44 @@ describe("hash", () => {
 describe("isHashMatch", () => {
   it("should return true if the password matches the hash", async () => {
     const password = "codeserver1234"
-    const _hash = await util.hash(password)
-    const actual = await util.isHashMatch(password, _hash)
+    const hash = await util.hash(password)
+    const actual = await util.isHashMatch(password, hash)
     expect(actual).toBe(true)
   })
   it("should return false if the password does not match the hash", async () => {
     const password = "password123"
-    const _hash = await util.hash(password)
-    const actual = await util.isHashMatch("otherPassword123", _hash)
+    const hash = await util.hash(password)
+    const actual = await util.isHashMatch("otherPassword123", hash)
     expect(actual).toBe(false)
-  })
-  it("should return true with actual hash", async () => {
-    const password = "password123"
-    const _hash = "$argon2i$v=19$m=4096,t=3,p=1$EAoczTxVki21JDfIZpTUxg$rkXgyrW4RDGoDYrxBFD4H2DlSMEhP4h+Api1hXnGnFY"
-    const actual = await util.isHashMatch(password, _hash)
-    expect(actual).toBe(true)
   })
   it("should return false if the password is empty", async () => {
     const password = ""
-    const _hash = "$argon2i$v=19$m=4096,t=3,p=1$EAoczTxVki21JDfIZpTUxg$rkXgyrW4RDGoDYrxBFD4H2DlSMEhP4h+Api1hXnGnFY"
-    const actual = await util.isHashMatch(password, _hash)
+    const hash = await util.hash(password)
+    const actual = await util.isHashMatch(password, hash)
     expect(actual).toBe(false)
   })
   it("should return false if the hash is empty", async () => {
     const password = "hellowpasssword"
-    const _hash = ""
-    const actual = await util.isHashMatch(password, _hash)
-    expect(actual).toBe(false)
+    const hash = ""
+    expect(await util.isHashMatch(password, hash)).toBe(false)
   })
-  it("should return false and not throw an error if the hash doesn't start with a $", async () => {
+  it("should return false if the hash doesn't start with a $", async () => {
     const password = "hellowpasssword"
-    const _hash = "n2i$v=19$m=4096,t=3,p=1$EAoczTxVki21JDfIZpTUxg$rkXgyrW4RDGoDYrxBFD4H2DlSMEhP4h+Api1hXnGnFY"
-    expect(async () => await util.isHashMatch(password, _hash)).not.toThrow()
-    expect(await util.isHashMatch(password, _hash)).toBe(false)
+    const hash = await util.hash(password)
+    await expect(() => util.isHashMatch(password, "n" + hash)).not.toThrow()
+    expect(await util.isHashMatch(password, "n" + hash)).toBe(false)
   })
-  it("should reject the promise and throw if error", async () => {
+  it("should reject if the hash is invalid", async () => {
     const password = "hellowpasssword"
-    const _hash = "$ar2i"
-    expect(async () => await util.isHashMatch(password, _hash)).rejects.toThrow()
+    const hash = "$ar2i"
+    await expect(() => util.isHashMatch(password, hash)).rejects.toThrow()
+  })
+  it("should return false if hash parameters are different", async () => {
+    const password = "codeserver1234"
+    const hash = await argon2.hash(password, {
+      memoryCost: 1000,
+    })
+    expect(await util.isHashMatch(password, hash)).toBe(false)
   })
 })
 
@@ -268,8 +269,7 @@ describe("handlePasswordValidation", () => {
       passwordMethod: "ARGON2",
       passwordFromRequestBody: p,
       passwordFromArgs: undefined,
-      hashedPasswordFromArgs:
-        "$argon2i$v=19$m=4096,t=3,p=1$0qR/o+0t00hsbJFQCKSfdQ$oFcM4rL6o+B7oxpuA4qlXubypbBPsf+8L531U7P9HYY",
+      hashedPasswordFromArgs: await util.hash(p),
     })
 
     const matchesHash = await util.isHashMatch(p, passwordValidation.hashedPassword)
@@ -283,8 +283,7 @@ describe("handlePasswordValidation", () => {
       passwordMethod: "ARGON2",
       passwordFromRequestBody: p,
       passwordFromArgs: undefined,
-      hashedPasswordFromArgs:
-        "$argon2i$v=19$m=4096,t=3,p=1$0qR/o+0t00hsbJFQCKSfdQ$oFcM4rL6o+B7oxpuA4qlXubypbBPsf+8L531U7P9HYY",
+      hashedPasswordFromArgs: await util.hash("password"),
     })
 
     const matchesHash = await util.isHashMatch(p, passwordValidation.hashedPassword)
@@ -336,7 +335,7 @@ describe("isCookieValid", () => {
   it("should be valid if password for PLAIN_TEXT matches cookie.key", async () => {
     const isValid = await util.isCookieValid({
       passwordMethod: "PLAIN_TEXT",
-      cookieKey: "$argon2i$v=19$m=4096,t=3,p=1$0qR/o+0t00hsbJFQCKSfdQ$oFcM4rL6o+B7oxpuA4qlXubypbBPsf+8L531U7P9HYY",
+      cookieKey: await util.hash("password"),
       passwordFromArgs: "password",
       hashedPasswordFromArgs: undefined,
     })
