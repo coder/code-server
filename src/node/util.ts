@@ -151,6 +151,9 @@ export const isHashMatch = async (password: string, hash: string) => {
   if (password === "" || hash === "" || !hash.startsWith("$")) {
     return false
   }
+  if (argon2.needsRehash(hash)) {
+    return false
+  }
   return await argon2.verify(hash, password)
 }
 
