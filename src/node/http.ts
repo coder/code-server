@@ -525,10 +525,9 @@ export function getHost(req: express.Request, withForwardedPort = false): string
 }
 
 /**
- * Return the best guess at the protocol in use at the browser end.  If unable
- * to guess, return "http".
+ * Return the best guess at the protocol in use at the browser end.
  */
-function getProto(req: express.Request): string {
+function getProto(req: express.Request): string | undefined {
   // Honor Forwarded if present.
   const fProto = getForwardedValue(req, "proto")
   if (fProto === "http" || fProto === "https") {
@@ -537,5 +536,12 @@ function getProto(req: express.Request): string {
 
   // Honor X-Forwarded-Proto if present.
   const xProto = getFirstHeader(req, "x-forwarded-proto")
-  return xProto === "https" ? "https" : "http"
+  if (xProto === "http" || xProto === "https") {
+    return xProto
+  }
+
+  // If there were no valid proxy headers, or no headers at all, assume
+  // code-server is exposed directly and we can rely on the protocol being used
+  // for the request.
+  return req.secure ? "https" : "http"
 }
