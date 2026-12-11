@@ -241,6 +241,103 @@ describe("http", () => {
     })
   })
 
+  describe("getCookieOptions", () => {
+    ;[
+      {
+        headers: {},
+        secure: false,
+      },
+      {
+        headers: { "x-forwarded-proto": "" },
+        secure: false,
+      },
+      {
+        headers: { "x-forwarded-proto": " " },
+        secure: false,
+      },
+      {
+        headers: { "x-forwarded-proto": "http" },
+        secure: false,
+      },
+      {
+        headers: { "x-forwarded-proto": "invalid" },
+        secure: false,
+      },
+      {
+        headers: { "x-forwarded-proto": "https" },
+        secure: true,
+      },
+      {
+        headers: { "x-forwarded-proto": ["https", "http"] },
+        secure: true,
+      },
+      {
+        headers: { "x-forwarded-proto": ["invalid", "https"] },
+        secure: false,
+      },
+      {
+        headers: { forwarded: "for=127.0.0.1;host=test.com;proto=https;proto=http" },
+        secure: true,
+      },
+      {
+        headers: { forwarded: "for=127.0.0.1,host=test.com,proto=https,proto=http" },
+        secure: true,
+      },
+      {
+        headers: { forwarded: "for=127.0.0.1;host=test.com;proto=http;proto=https" },
+        secure: false,
+      },
+      {
+        headers: { forwarded: 'for=127.0.0.1; host=test.com; proto= " https " ; proto=invalid' },
+        secure: true,
+      },
+      {
+        headers: { forwarded: ["proto=https", "proto=http"] },
+        secure: true,
+      },
+      {
+        headers: { forwarded: ["proto=invalid", "proto=https"] },
+        secure: false,
+      },
+      {
+        headers: { "x-forwarded-proto": "invalid", forwarded: "proto=https" },
+        secure: true,
+      },
+      {
+        headers: { "x-forwarded-proto": "http", forwarded: "proto=https" },
+        secure: true,
+      },
+      {
+        headers: { "x-forwarded-proto": "https", forwarded: "proto=http" },
+        secure: false,
+      },
+      {
+        headers: { "x-forwarded-proto": "https", forwarded: "proto=invalid" },
+        secure: false,
+      },
+      {
+        headers: { "x-forwarded-proto": "https", forwarded: "proto=" },
+        secure: true,
+      },
+      {
+        headers: { "x-forwarded-proto": "https", forwarded: "proto= " },
+        secure: false,
+      },
+      {
+        headers: { "x-forwarded-proto": "invalid", forwarded: "proto=invalid" },
+        secure: false,
+      },
+    ].forEach((test) => {
+      it(JSON.stringify(test.headers), () => {
+        const req = getMockReq({
+          headers: test.headers,
+          args: {},
+        })
+        expect(http.getCookieOptions(req).secure).toBe(test.secure)
+      })
+    })
+  })
+
   describe("getCookieDomain", () => {
     it("should use the proxy domain for the cookie", () => {
       const proxyDomains = ["{{port}}.example.com", "code-{{port}}.test.com"]

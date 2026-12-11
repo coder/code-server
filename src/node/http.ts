@@ -332,6 +332,7 @@ export const getCookieOptions = (req: express.Request): express.CookieOptions =>
     path: normalize(url.pathname) || "/",
     sameSite: "lax",
     httpOnly: true,
+    secure: getProto(req) === "https",
   }
 }
 
@@ -515,4 +516,20 @@ export function getHost(req: express.Request, withForwardedPort = false): string
 
   const host = getFirstHeader(req, "host")
   return host ? host.trim().toLowerCase() : undefined
+}
+
+/**
+ * Return the best guess at the protocol in use at the browser end.  If unable
+ * to guess, return "http".
+ */
+function getProto(req: express.Request): string {
+  // Honor Forwarded if present.
+  const fProto = getForwardedValue(req, "proto")
+  if (typeof fProto !== "undefined") {
+    return fProto === "https" ? "https" : "http"
+  }
+
+  // Honor X-Forwarded-Proto if present.
+  const xProto = getFirstHeader(req, "x-forwarded-proto")
+  return xProto === "https" ? "https" : "http"
 }
