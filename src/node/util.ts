@@ -137,11 +137,20 @@ export const generatePassword = async (length = 24): Promise<string> => {
   return buffer.toString("hex").substring(0, length)
 }
 
+const argon2Defaults: argon2.HashOptions = {
+  hashLength: 32,
+  memoryCost: 1 << 16,
+  parallelism: 4,
+  timeCost: 3,
+  type: argon2.argon2id,
+  version: 0x13,
+}
+
 /**
  * Used to hash the password.
  */
 export const hash = async (password: string): Promise<string> => {
-  return await argon2.hash(password)
+  return await argon2.hash(password, argon2Defaults)
 }
 
 /**
@@ -154,7 +163,7 @@ export const isHashMatch = async (password: string, hash: string, checkNeedsReha
   if (password === "" || hash === "" || !hash.startsWith("$")) {
     return false
   }
-  if (checkNeedsRehash && argon2.needsRehash(hash)) {
+  if (checkNeedsRehash && argon2.needsRehash(hash, argon2Defaults)) {
     return false
   }
   return await argon2.verify(hash, password)
