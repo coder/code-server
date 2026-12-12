@@ -126,6 +126,15 @@ describe("login", () => {
       expect(resp.headers.get("set-cookie")).toContain("Max-Age=3600")
     })
 
+    it("should show the login page, not a 500, for a malformed session cookie", async () => {
+      const resp = await codeServer().fetch("/login", {
+        method: "GET",
+        headers: { Cookie: "code-server-session=$x" },
+      })
+      expect(resp.status).toBe(200)
+      expect(await resp.text()).toContain("<title>")
+    })
+
     it("should return correct app-name", async () => {
       process.env.PASSWORD = previousEnvPassword
       const appName = "testnäme"

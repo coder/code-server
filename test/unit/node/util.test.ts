@@ -351,6 +351,17 @@ describe("isCookieValid", () => {
     })
     expect(isValid).toBe(false)
   })
+  it("should be invalid, not throw, if the PLAIN_TEXT cookie.key is a malformed hash", async () => {
+    for (const cookieKey of ["$x", "$", "$argon2i$v=19$m=1,t=1,p=1$abc$def"]) {
+      const isValid = await util.isCookieValid({
+        passwordMethod: "PLAIN_TEXT",
+        cookieKey,
+        passwordFromArgs: "password",
+        hashedPasswordFromArgs: undefined,
+      })
+      expect(isValid).toBe(false)
+    }
+  })
   it("should return false and empty string as hashedPassword when passwordMethod is invalid", async () => {
     const p = "password1"
     const passwordValidation = await util.handlePasswordValidation({
