@@ -137,18 +137,33 @@ export const generatePassword = async (length = 24): Promise<string> => {
   return buffer.toString("hex").substring(0, length)
 }
 
+const argon2Defaults: argon2.HashOptions = {
+  hashLength: 32,
+  memoryCost: 1 << 16,
+  parallelism: 4,
+  timeCost: 3,
+  type: argon2.argon2id,
+  version: 0x13,
+}
+
 /**
  * Used to hash the password.
  */
 export const hash = async (password: string): Promise<string> => {
-  return await argon2.hash(password)
+  return await argon2.hash(password, argon2Defaults)
 }
 
 /**
  * Used to verify if the password matches the hash
+ *
+ * If the hash is untrusted, set checkNeedsRehash to ensure the hash is using
+ * the expected parameters.
  */
-export const isHashMatch = async (password: string, hash: string) => {
+export const isHashMatch = async (password: string, hash: string, checkNeedsRehash?: boolean) => {
   if (password === "" || hash === "" || !hash.startsWith("$")) {
+    return false
+  }
+  if (checkNeedsRehash && argon2.needsRehash(hash, argon2Defaults)) {
     return false
   }
   return await argon2.verify(hash, password)
@@ -275,19 +290,14 @@ export async function isCookieValid({
   hashedPasswordFromArgs = "",
   passwordMethod,
 }: IsCookieValidArgs): Promise<boolean> {
-  let isValid = false
   switch (passwordMethod) {
     case "PLAIN_TEXT":
-      isValid = await isHashMatch(passwordFromArgs, cookieKey)
-      break
+      return isHashMatch(passwordFromArgs, cookieKey, true)
     case "ARGON2":
     case "SHA256":
-      isValid = safeCompare(cookieKey, hashedPasswordFromArgs)
-      break
-    default:
-      break
+      return safeCompare(cookieKey, hashedPasswordFromArgs)
   }
-  return isValid
+  return false
 }
 
 /** Ensures that the input is sanitized by checking
