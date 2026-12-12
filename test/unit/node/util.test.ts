@@ -153,7 +153,14 @@ describe("isHashMatch", () => {
     const hash = await argon2.hash(password, {
       memoryCost: 1000,
     })
-    expect(await util.isHashMatch(password, hash)).toBe(false)
+    expect(await util.isHashMatch(password, hash, true)).toBe(false)
+  })
+  it("should return true even if hash parameters are different", async () => {
+    const password = "codeserver1234"
+    const hash = await argon2.hash(password, {
+      memoryCost: 1000,
+    })
+    expect(await util.isHashMatch(password, hash)).toBe(true)
   })
 })
 
@@ -276,6 +283,18 @@ describe("handlePasswordValidation", () => {
 
     expect(passwordValidation.isPasswordValid).toBe(true)
     expect(matchesHash).toBe(true)
+  })
+  it("should return true when hash is using different parameters", async () => {
+    const p = "password1"
+    const passwordValidation = await util.handlePasswordValidation({
+      passwordMethod: "ARGON2",
+      passwordFromRequestBody: p,
+      passwordFromArgs: undefined,
+      hashedPasswordFromArgs: await argon2.hash(p, {
+        memoryCost: 1000,
+      }),
+    })
+    expect(passwordValidation.isPasswordValid).toBe(true)
   })
   it("should return false when ARGON2 password doesn't match hash", async () => {
     const p = "password1"
