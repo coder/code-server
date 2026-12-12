@@ -140,7 +140,6 @@ describe("isHashMatch", () => {
   it("should return false if the hash doesn't start with a $", async () => {
     const password = "hellowpasssword"
     const hash = await util.hash(password)
-    await expect(() => util.isHashMatch(password, "n" + hash)).not.toThrow()
     expect(await util.isHashMatch(password, "n" + hash)).toBe(false)
   })
   it("should reject if the hash is invalid", async () => {
