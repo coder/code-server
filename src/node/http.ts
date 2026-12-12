@@ -332,6 +332,7 @@ export const getCookieOptions = (req: express.Request): express.CookieOptions =>
     path: normalize(url.pathname) || "/",
     sameSite: "lax",
     httpOnly: true,
+    secure: getProto(req) === "https",
   }
 }
 
@@ -342,9 +343,18 @@ export const self = (req: express.Request): string => {
   return normalize(`${req.baseUrl}${req.originalUrl.endsWith("/") ? "/" : ""}`, true)
 }
 
+/**
+ * Return and normalize the first header.
+ *
+ * Assumes that commas are used as delimiters for duplicate headers, so this
+ * should not be used on headers that may themselves contain commas.
+ */
 function getFirstHeader(req: http.IncomingMessage, headerName: string): string | undefined {
-  const val = req.headers[headerName]
-  return Array.isArray(val) ? val[0] : val
+  const values = req.headers[headerName]
+  const value = Array.isArray(values) ? values[0] : values
+  // Multiple headers may be joined by comma, either by Node or something
+  // else in the path like a reverse proxy.
+  return value?.split(",")[0].trim().toLowerCase()
 }
 
 /**
@@ -413,6 +423,9 @@ export function authenticateOrigin(req: express.Request): void {
     logger.error("No host headers found")
     logger.error("Are you behind a reverse proxy that does not forward the host?")
     throw new Error("no host headers found")
+  } else if (!host) {
+    logger.error("Host header found, but was the host was empty")
+    throw new Error("host header is blank")
   }
 
   if (!hostMatchesOrigin(host, originUrl)) {
@@ -459,11 +472,32 @@ export function hostMatchesOrigin(host: string, origin: URL): boolean {
  * the port and send the port separately.
  */
 function addForwardedPort(req: express.Request, host: string): string {
-  const port = getFirstHeader(req, "x-forwarded-port")?.split(",")[0].trim()
+  const port = getFirstHeader(req, "x-forwarded-port")
   if (!port || !/^\d+$/.test(port) || parseHost(host)?.port !== "") {
     return host
   }
   return `${host}:${port}`
+}
+
+/**
+ * Get a value by key from the first Forwarded header.  The value of the first
+ * matching key is returned, even if the value is empty.
+ */
+function getForwardedValue(req: express.Request, target: string): string | undefined {
+  const forwardedRaw = getFirstHeader(req, "forwarded")
+  if (forwardedRaw) {
+    // The Forwarded header contains semicolon-separated key=value pairs like:
+    // by=<identifier>;for=<identifier>;host=<host>;proto=<http|https>
+    for (const part of forwardedRaw.split(";")) {
+      const [key, valueRaw] = splitOnFirstEquals(part)
+      // Values can be quoted, like host="example.com:8080" (RFC 7239).
+      const value = valueRaw?.replace(/^\s*"(.*)"\s*$/, "$1") ?? ""
+      if (key.trim().toLowerCase() === target) {
+        return value.trim().toLowerCase()
+      }
+    }
+  }
+  return undefined
 }
 
 /**
@@ -474,30 +508,40 @@ function addForwardedPort(req: express.Request, host: string): string {
  */
 export function getHost(req: express.Request, withForwardedPort = false): string | undefined {
   // Honor Forwarded if present.
-  const forwardedRaw = getFirstHeader(req, "forwarded")
-  if (forwardedRaw) {
-    const parts = forwardedRaw.split(/[;,]/)
-    for (let i = 0; i < parts.length; ++i) {
-      const [key, value] = splitOnFirstEquals(parts[i])
-      // Values can be quoted, like host="example.com:8080" (RFC 7239).
-      const host = value?.replace(/^\s*"(.*)"\s*$/, "$1")
-      if (key.trim().toLowerCase() === "host" && host) {
-        return host.trim().toLowerCase()
-      }
-    }
+  const fHost = getForwardedValue(req, "host")
+  if (fHost) {
+    return fHost
   }
 
-  // Honor X-Forwarded-Host if present.  Some reverse proxies will set multiple
-  // comma-separated hosts.
+  // Honor X-Forwarded-Host if present.
   const xHost = getFirstHeader(req, "x-forwarded-host")
   if (xHost) {
-    const firstXHost = xHost.split(",")[0]
-    if (firstXHost) {
-      const host = firstXHost.trim().toLowerCase()
-      return withForwardedPort ? addForwardedPort(req, host) : host
-    }
+    return withForwardedPort ? addForwardedPort(req, xHost) : xHost
   }
 
-  const host = getFirstHeader(req, "host")
-  return host ? host.trim().toLowerCase() : undefined
+  // If Host is also not present, check fHost and xHost so the caller can
+  // distinguish between no host header set at all, and a blank host being set.
+  return getFirstHeader(req, "host") ?? fHost ?? xHost
+}
+
+/**
+ * Return the best guess at the protocol in use at the browser end.
+ */
+function getProto(req: express.Request): string | undefined {
+  // Honor Forwarded if present.
+  const fProto = getForwardedValue(req, "proto")
+  if (fProto === "http" || fProto === "https") {
+    return fProto
+  }
+
+  // Honor X-Forwarded-Proto if present.
+  const xProto = getFirstHeader(req, "x-forwarded-proto")
+  if (xProto === "http" || xProto === "https") {
+    return xProto
+  }
+
+  // If there were no valid proxy headers, or no headers at all, assume
+  // code-server is exposed directly and we can rely on the protocol being used
+  // for the request.
+  return req.secure ? "https" : "http"
 }
