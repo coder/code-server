@@ -424,7 +424,7 @@ export function authenticateOrigin(req: express.Request): void {
     logger.error("Are you behind a reverse proxy that does not forward the host?")
     throw new Error("no host headers found")
   } else if (!host) {
-    logger.error("Host header found, but was the host was empty")
+    logger.error("Host header found, but was empty")
     throw new Error("host header is blank")
   }
 
