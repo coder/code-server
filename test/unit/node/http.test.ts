@@ -242,15 +242,22 @@ describe("http", () => {
   })
 
   describe("getCookieOptions", () => {
-    ;[
+    const tests: {
+      // Used as the value for X-Forwarded-Proto if set.
+      xForward?: string | string[]
+      // Used as the value for Forwarded if set.
+      forward?: string | string[]
+      // Whether the cookie is expected to be secure.  If not set, default to
+      // true or false depending on whether the request itself is https or http.
+      secure?: boolean
+    }[] = [
       // No headers, fall back to req.secure.
       {},
 
       // Invalid X-Forwarded-Proto, fall back to req.secure.
-      { xforward: "" },
-      { xforward: " " },
-      { xforward: "http" },
-      { xforward: "invalid" },
+      { xForward: "" },
+      { xForward: " " },
+      { xForward: "invalid" },
 
       // Invalid X-Forwarded-Proto, and only the first header is used.  Fall
       // back to req.secure.
@@ -322,13 +329,15 @@ describe("http", () => {
       { xForward: "https", forward: "proto=http", secure: false },
 
       // Fall back to X-Forwarded-Proto when Forwarded is invalid.
-      { xForward: "https", forwarded: "proto=invalid", secure: true },
-      { xForward: "https", forwarded: "proto=", secure: true },
-      { xForward: "https", forwarded: "proto= ", secure: true },
+      { xForward: "https", forward: "proto=invalid", secure: true },
+      { xForward: "https", forward: "proto=", secure: true },
+      { xForward: "https", forward: "proto= ", secure: true },
 
       // Fall back to req.secure when both headers are invalid.
       { xForward: "invalid", forward: "proto=invalid" },
-    ].forEach((test) => {
+    ]
+
+    tests.forEach((test) => {
       const headers: Record<string, string | string[]> = {}
       if (typeof test.xForward !== "undefined") {
         headers["x-forwarded-proto"] = test.xForward
