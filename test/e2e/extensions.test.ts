@@ -1,4 +1,5 @@
 import { test as base } from "@playwright/test"
+import { promises as fs } from "fs"
 import * as path from "path"
 import { getMaybeProxiedCodeServer } from "../utils/helpers"
 import { describe, test, expect } from "./baseFixture"
@@ -71,6 +72,36 @@ const flags = ["--disable-workspace-trust", "--extensions-dir", path.join(__dirn
 
 describe("Extensions", flags, {}, () => {
   runTestExtensionTests()
+})
+
+describe("Profile extensions", flags, {}, () => {
+  test("should keep web and remote extension lists separate in a named profile", async ({ codeServerPage }) => {
+    await codeServerPage.waitForTestExtensionLoaded()
+    const remote = await fs.readFile(path.join(__dirname, "extensions/extensions.json"), "utf8")
+    const profile = path.join(await codeServerPage.workspaceDir, "User/profiles/test")
+    const remoteFile = path.join(profile, "extensions.json")
+    const webFile = path.join(profile, "web-extensions.json")
+    await fs.mkdir(profile, { recursive: true })
+    await fs.writeFile(remoteFile, remote)
+    const manifest = { name: "web", publisher: "test", version: "1.0.0", engines: { vscode: "*" } }
+    const web = {
+      identifier: { id: "test.web" },
+      version: manifest.version,
+      location: { scheme: "https", authority: "example.org", path: "/web" },
+      manifest,
+    }
+    await fs.writeFile(webFile, JSON.stringify([web]))
+
+    await codeServerPage.page.evaluate((path) => {
+      const location = { $mid: 1, scheme: "vscode-remote", path }
+      localStorage.setItem("userDataProfiles", JSON.stringify([{ name: "Test", location }]))
+    }, profile)
+    const payload = encodeURIComponent(JSON.stringify([["profile", "Test"]]))
+    await codeServerPage.navigate(`/?payload=${payload}`)
+    await codeServerPage.waitForTestExtensionLoaded()
+    expect(JSON.parse(await fs.readFile(remoteFile, "utf8"))).toEqual(JSON.parse(remote))
+    expect(JSON.parse(await fs.readFile(webFile, "utf8"))[0].defaultManifestTranslations).toBeNull()
+  })
 })
 
 for (const proxyEndpointTemplate of ["./proxy/{{port}}", "https://{{port}}-workspace.example.com"]) {
