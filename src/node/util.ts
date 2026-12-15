@@ -137,7 +137,7 @@ export const generatePassword = async (length = 24): Promise<string> => {
   return buffer.toString("hex").substring(0, length)
 }
 
-const argon2Defaults: argon2.HashOptions = {
+const argon2HashOptions: argon2.HashOptions = {
   hashLength: 32,
   memoryCost: 1 << 16,
   parallelism: 4,
@@ -150,7 +150,7 @@ const argon2Defaults: argon2.HashOptions = {
  * Used to hash the password.
  */
 export const hash = async (password: string): Promise<string> => {
-  return await argon2.hash(password, argon2Defaults)
+  return await argon2.hash(password, argon2HashOptions)
 }
 
 /**
@@ -287,7 +287,7 @@ export async function isCookieValid({
   switch (passwordMethod) {
     case "PLAIN_TEXT":
       try {
-        if (argon2.needsRehash(cookieKey, argon2Defaults)) {
+        if (argon2.needsRehash(cookieKey, argon2HashOptions)) {
           return false
         }
         return isHashMatch(passwordFromArgs, cookieKey)
