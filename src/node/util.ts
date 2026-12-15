@@ -155,15 +155,9 @@ export const hash = async (password: string): Promise<string> => {
 
 /**
  * Used to verify if the password matches the hash
- *
- * If the hash is untrusted, set checkNeedsRehash to ensure the hash is using
- * the expected parameters.
  */
-export const isHashMatch = async (password: string, hash: string, checkNeedsRehash?: boolean) => {
+export const isHashMatch = async (password: string, hash: string) => {
   if (password === "" || hash === "" || !hash.startsWith("$")) {
-    return false
-  }
-  if (checkNeedsRehash && argon2.needsRehash(hash, argon2Defaults)) {
     return false
   }
   return await argon2.verify(hash, password)
@@ -293,7 +287,10 @@ export async function isCookieValid({
   switch (passwordMethod) {
     case "PLAIN_TEXT":
       try {
-        return isHashMatch(passwordFromArgs, cookieKey, true)
+        if (argon2.needsRehash(cookieKey, argon2Defaults)) {
+          return false
+        }
+        return isHashMatch(passwordFromArgs, cookieKey)
       } catch {
         // The cookie is client-controlled, so a value that looks like a hash
         // but is malformed makes argon2 throw. That is just an invalid cookie.

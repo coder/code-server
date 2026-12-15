@@ -147,13 +147,6 @@ describe("isHashMatch", () => {
     const hash = "$ar2i"
     await expect(() => util.isHashMatch(password, hash)).rejects.toThrow()
   })
-  it("should return false if hash parameters are different", async () => {
-    const password = "codeserver1234"
-    const hash = await argon2.hash(password, {
-      memoryCost: 1000,
-    })
-    expect(await util.isHashMatch(password, hash, true)).toBe(false)
-  })
   it("should return true even if hash parameters are different", async () => {
     const password = "codeserver1234"
     const hash = await argon2.hash(password, {
@@ -358,6 +351,17 @@ describe("isCookieValid", () => {
       hashedPasswordFromArgs: undefined,
     })
     expect(isValid).toBe(true)
+  })
+  it("should be invalid if password for PLAIN_TEXT matches but parameters do not", async () => {
+    const isValid = await util.isCookieValid({
+      passwordMethod: "PLAIN_TEXT",
+      cookieKey: await argon2.hash("password", {
+        memoryCost: 1000,
+      }),
+      passwordFromArgs: "password",
+      hashedPasswordFromArgs: undefined,
+    })
+    expect(isValid).toBe(false)
   })
   it("should be invalid if hashed-password for PLAIN_TEXT does not match cookie.key", async () => {
     const isValid = await util.isCookieValid({
