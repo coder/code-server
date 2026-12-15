@@ -137,11 +137,20 @@ export const generatePassword = async (length = 24): Promise<string> => {
   return buffer.toString("hex").substring(0, length)
 }
 
+const argon2HashOptions: argon2.HashOptions = {
+  hashLength: 32,
+  memoryCost: 1 << 16,
+  parallelism: 4,
+  timeCost: 3,
+  type: argon2.argon2id,
+  version: 0x13,
+}
+
 /**
  * Used to hash the password.
  */
 export const hash = async (password: string): Promise<string> => {
-  return await argon2.hash(password)
+  return await argon2.hash(password, argon2HashOptions)
 }
 
 /**
@@ -275,25 +284,24 @@ export async function isCookieValid({
   hashedPasswordFromArgs = "",
   passwordMethod,
 }: IsCookieValidArgs): Promise<boolean> {
-  let isValid = false
   switch (passwordMethod) {
     case "PLAIN_TEXT":
       try {
-        isValid = await isHashMatch(passwordFromArgs, cookieKey)
+        if (argon2.needsRehash(cookieKey, argon2HashOptions)) {
+          return false
+        }
+        return isHashMatch(passwordFromArgs, cookieKey)
       } catch {
         // The cookie is client-controlled, so a value that looks like a hash
         // but is malformed makes argon2 throw. That is just an invalid cookie.
-        isValid = false
+        return false
       }
       break
     case "ARGON2":
     case "SHA256":
-      isValid = safeCompare(cookieKey, hashedPasswordFromArgs)
-      break
-    default:
-      break
+      return safeCompare(cookieKey, hashedPasswordFromArgs)
   }
-  return isValid
+  return false
 }
 
 /** Ensures that the input is sanitized by checking
