@@ -102,6 +102,61 @@ describe("Profile extensions", flags, {}, () => {
     expect(JSON.parse(await fs.readFile(remoteFile, "utf8"))).toEqual(JSON.parse(remote))
     expect(JSON.parse(await fs.readFile(webFile, "utf8"))[0].defaultManifestTranslations).toBeNull()
   })
+
+  for (const includeWebExtension of [true, false]) {
+    test(`should migrate a legacy profile ${includeWebExtension ? "with" : "without"} browser extensions`, async ({
+      codeServerPage,
+    }) => {
+      await codeServerPage.waitForTestExtensionLoaded()
+      const remote = JSON.parse(await fs.readFile(path.join(__dirname, "extensions/extensions.json"), "utf8"))
+      const profile = path.join(await codeServerPage.workspaceDir, `User/profiles/legacy-${includeWebExtension}`)
+      const remoteFile = path.join(profile, "extensions.json")
+      const webFile = path.join(profile, "web-extensions.json")
+      const web = {
+        identifier: { id: "test.legacy-web" },
+        version: "1.0.0",
+        location: { scheme: "https", authority: "example.org", path: "/legacy-web" },
+        manifest: {
+          name: "legacy-web",
+          displayName: "Legacy Browser Extension",
+          publisher: "test",
+          version: "1.0.0",
+          engines: { vscode: "*" },
+        },
+        defaultManifestTranslations: null,
+      }
+      const legacy = JSON.stringify(includeWebExtension ? [...remote, web] : remote, null, 2)
+      await fs.mkdir(profile, { recursive: true })
+      await fs.writeFile(remoteFile, legacy)
+      await expect(fs.stat(webFile)).rejects.toThrow()
+
+      await codeServerPage.page.evaluate((path) => {
+        const location = { $mid: 1, scheme: "vscode-remote", path }
+        localStorage.setItem("userDataProfiles", JSON.stringify([{ name: "Legacy", location }]))
+      }, profile)
+      const payload = encodeURIComponent(JSON.stringify([["profile", "Legacy"]]))
+      await codeServerPage.navigate(`/?payload=${payload}`)
+      await codeServerPage.waitForTestExtensionLoaded()
+
+      const expectedWeb = includeWebExtension ? [web] : []
+      await expect.poll(async () => JSON.parse(await fs.readFile(webFile, "utf8"))).toEqual(expectedWeb)
+      expect(await fs.readFile(remoteFile, "utf8")).toBe(legacy)
+      if (includeWebExtension) {
+        await codeServerPage.executeCommandViaMenus("Extensions: Show Installed Extensions")
+        await expect(
+          codeServerPage.page.locator(".extensions-viewlet .extension-list-item").filter({
+            hasText: "Legacy Browser Extension",
+          }),
+        ).toBeVisible()
+      }
+
+      await fs.writeFile(remoteFile, JSON.stringify(remote))
+      await codeServerPage.navigate(`/?payload=${payload}`)
+      await codeServerPage.waitForTestExtensionLoaded()
+      expect(JSON.parse(await fs.readFile(webFile, "utf8"))).toEqual(expectedWeb)
+      expect(await fs.readFile(remoteFile, "utf8")).toBe(JSON.stringify(remote))
+    })
+  }
 })
 
 for (const proxyEndpointTemplate of ["./proxy/{{port}}", "https://{{port}}-workspace.example.com"]) {
