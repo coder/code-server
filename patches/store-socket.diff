@@ -96,7 +96,7 @@ Index: code-server/lib/vscode/src/vs/workbench/api/node/extensionHostProcess.ts
  import minimist from 'minimist';
  import * as nativeWatchdog from '@vscode/native-watchdog';
  import * as net from 'net';
-@@ -469,7 +470,28 @@ async function startExtensionHostProcess
+@@ -477,7 +478,28 @@ async function startExtensionHostProcess
  	);
  
  	// rewrite onTerminate-function to be a proper shutdown

@@ -2,7 +2,7 @@
   "name": "code-server",
   "license": "MIT",
   "version": "0.0.0",
-  "packageManager": "pnpm@12.16.0",
+  "packageManager": "pnpm@12.26.0",
   "description": "Run VS Code on a remote server.",
   "homepage": "https://github.com/coder/code-server",
   "bugs": {
