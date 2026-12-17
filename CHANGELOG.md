@@ -28,6 +28,8 @@ Code v1.151.0
 
 - A malformed session cookie that looks like a password hash no longer makes
   every request fail with a 500. It is now treated as an invalid cookie.
+- PDF files now open in the built-in PDF preview instead of getting stuck on
+  "Activating...".
 
 ### Changed
 
