@@ -22,6 +22,11 @@ Code v99.99.999
 
 ## Unreleased
 
+### Fixed
+
+- PDF files now open in the built-in PDF preview instead of getting stuck on
+  "Activating...".
+
 ## [4.151.0](https://github.com/coder/code-server/releases/tag/v4.151.0) - 2026-12-17
 
 Code v1.151.0
@@ -30,8 +35,6 @@ Code v1.151.0
 
 - A malformed session cookie that looks like a password hash no longer makes
   every request fail with a 500. It is now treated as an invalid cookie.
-- PDF files now open in the built-in PDF preview instead of getting stuck on
-  "Activating...".
 
 ### Changed
 
