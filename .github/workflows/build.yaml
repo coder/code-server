@@ -257,12 +257,21 @@ jobs:
           name: linux-x64-package
       - run: tar -xzf package.tar.gz
 
-      - run: CODE_SERVER_TEST_ENTRY=./release pnpm run test:e2e
+      - run: CODE_SERVER_TEST_ENTRY=./release pnpm run test:e2e --reporter=list,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-summary.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: failed-test-videos
           path: ./test/test-results
+      - name: Show Playwright retries and failures
+        if: ${{ !cancelled() && hashFiles('test/playwright-summary.json') != '' }}
+        continue-on-error: true
+        uses: Mattbusel/throng/actions/test-summary@5fc62f88f474d9072680c1f35a4ecf9566f3611a
+        with:
+          report: test/playwright-summary.json
+          token: ''
 
   test-e2e-proxy:
     name: Run e2e tests behind proxy
@@ -309,7 +318,9 @@ jobs:
       - run: tar -xzf package.tar.gz
 
       - run: ~/.cache/caddy/caddy start --config ./ci/Caddyfile
-      - run: CODE_SERVER_TEST_ENTRY=./release pnpm run test:e2e:proxy
+      - run: CODE_SERVER_TEST_ENTRY=./release pnpm run test:e2e:proxy --reporter=list,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-summary.json
       - run: ~/.cache/caddy/caddy stop --config ./ci/Caddyfile
         if: always()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -317,3 +328,10 @@ jobs:
         with:
           name: failed-test-videos-proxy
           path: ./test/test-results
+      - name: Show Playwright retries and failures
+        if: ${{ !cancelled() && hashFiles('test/playwright-summary.json') != '' }}
+        continue-on-error: true
+        uses: Mattbusel/throng/actions/test-summary@5fc62f88f474d9072680c1f35a4ecf9566f3611a
+        with:
+          report: test/playwright-summary.json
+          token: ''
