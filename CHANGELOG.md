@@ -22,6 +22,11 @@ Code v99.99.999
 
 ## Unreleased
 
+### Fixed
+
+- PDF files now open in the built-in PDF preview instead of getting stuck on
+  "Activating...".
+
 ## [4.151.0](https://github.com/coder/code-server/releases/tag/v4.151.0) - 2026-12-17
 
 Code v1.151.0

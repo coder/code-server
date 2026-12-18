@@ -69,6 +69,9 @@ main() {
   # - Make Typescript server plugins run in the workspace.  We build the remote
   #   server version, so there is no browser distribution, and this key is not
   #   added automatically.
+  # - Make the PDF preview run in the workspace.  It is marked as a "ui"
+  #   extension, so in the browser Code tries to run it in the web worker, but
+  #   its browser build is missing for the same reason as above.
   #
   # This needs to be done before building as Code will read this file and embed
   # it into the client-side code.
@@ -113,6 +116,9 @@ main() {
     },
     "extensionPointExtensionKind": {
       "typescriptServerPlugins": ["workspace"]
+    },
+    "extensionKind": {
+      "vscode.pdf-preview": ["ui", "workspace"]
     }
   }
 EOF
