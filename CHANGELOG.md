@@ -22,6 +22,10 @@ Code v99.99.999
 
 ## Unreleased
 
+### Added
+
+- New flag `--startup-timeout-seconds` (or `CODE_SERVER_STARTUP_TIMEOUT_SECONDS`) to wait longer than 10 seconds for code-server to start on slow machines.
+
 ### Fixed
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on

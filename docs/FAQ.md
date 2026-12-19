@@ -28,6 +28,7 @@ description: "Answers to all your FAQs: Learn how to expose code-server, use it 
 - [What is the healthz endpoint?](#what-is-the-healthz-endpoint)
 - [What is the heartbeat file?](#what-is-the-heartbeat-file)
 - [How do I change the reconnection grace time?](#how-do-i-change-the-reconnection-grace-time)
+- [What if code-server times out while starting?](#what-if-code-server-times-out-while-starting)
 - [How do I change the password?](#how-do-i-change-the-password)
 - [Can I store my password hashed?](#can-i-store-my-password-hashed)
 - [Is multi-tenancy possible?](#is-multi-tenancy-possible)
@@ -375,6 +376,17 @@ Pass `--reconnection-grace-time <seconds>` to `code-server`, set
 
 The default is `10800` (3 hours). If a client stays disconnected longer than
 this, it must reload the window.
+
+## What if code-server times out while starting?
+
+code-server runs in two processes: an outer one that starts an inner one and
+waits for it to say it is ready. By default it waits 10 seconds. On slow or
+emulated machines the inner process can take longer, and code-server exits with
+`timed out`.
+
+To wait longer, pass `--startup-timeout-seconds <seconds>`, set
+`CODE_SERVER_STARTUP_TIMEOUT_SECONDS=<seconds>`, or add
+`startup-timeout-seconds: <seconds>` to `~/.config/code-server/config.yaml`.
 
 ## How do I change the password?
 
