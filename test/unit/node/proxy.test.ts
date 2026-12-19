@@ -333,12 +333,23 @@ describe("proxy", () => {
       res.json("asher is the best")
     })
     codeServer = await integration.setup(["--auth=none", "--proxy-domain=example.com"], "")
-    let resp = await codeServer.fetch("/wsup", { headers: { host: `${proxyTarget.port()}.example.com` } })
-    expect(resp.status).toBe(200)
-    expect(await resp.json()).toBe("asher is the best")
-    resp = await codeServer.fetch("/wsup", { headers: { host: `${proxyTarget.port()}.example.com:8443` } })
-    expect(resp.status).toBe(200)
-    expect(await resp.json()).toBe("asher is the best")
+    const tests: Record<string, string>[] = [
+      { host: `${proxyTarget.port()}.example.com` },
+      { host: `${proxyTarget.port()}.example.com:8443` },
+      {
+        host: "localhost",
+        "x-forwarded-host": `${proxyTarget.port()}.example.com:443`,
+      },
+      {
+        host: `${proxyTarget.port()}.example.com`,
+        "x-forwarded-port": "1234",
+      },
+    ]
+    for (const headers of tests) {
+      const resp = await codeServer.fetch("/wsup", { headers })
+      expect(resp.status).toBe(200)
+      expect(await resp.json()).toBe("asher is the best")
+    }
   })
 
   it("should not allow OPTIONS without authentication by default", async () => {
