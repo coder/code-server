@@ -22,6 +22,12 @@ Code v99.99.999
 
 ## Unreleased
 
+Code v1.151.1
+
+### Changed
+
+- Update to Code 1.151.1
+
 ### Fixed
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on
