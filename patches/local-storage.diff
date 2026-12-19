@@ -16,6 +16,16 @@ its workspace file after the browser creates an empty cached workspace but befor
 it assigns that workspace. Use the loaded configuration at assignment so Explorer
 shows the folders listed in the file.
 
+The browser and server use the same directory for a named profile, but their
+extension scanners store different data. Keep the browser list separate so that
+opening a profile with a remote extension does not rewrite extensions.json and
+drop relativeLocation. To reproduce, install a remote extension in a non-default
+profile, reload the window, and compare the profile's extensions.json.
+
+If a profile has no browser list yet, initialize it with HTTP(S) extensions from
+the old shared list. Leave the shared list untouched and keep any existing browser
+list authoritative.
+
 Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
 ===================================================================
 --- code-server.orig/lib/vscode/src/vs/server/node/webClientServer.ts
@@ -103,3 +113,82 @@ Index: code-server/lib/vscode/src/vs/workbench/services/configuration/browser/co
  			this.workspace = workspace;
  		}
  
+Index: code-server/lib/vscode/src/vs/platform/userDataProfile/common/userDataProfile.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/platform/userDataProfile/common/userDataProfile.ts
++++ code-server/lib/vscode/src/vs/platform/userDataProfile/common/userDataProfile.ts
+@@ -6,6 +6,7 @@
+ import { hash } from '../../../base/common/hash.js';
+ import { Emitter, Event } from '../../../base/common/event.js';
+ import { Disposable } from '../../../base/common/lifecycle.js';
++import { Schemas } from '../../../base/common/network.js';
+ import { basename, joinPath } from '../../../base/common/resources.js';
+ import { URI, UriDto } from '../../../base/common/uri.js';
+ import { localize } from '../../../nls.js';
+@@ -187,6 +188,7 @@
+ 
+ export function toUserDataProfile(id: string, name: string, location: URI, profilesCacheHome: URI, options?: IUserDataProfileOptions, defaultProfile?: IUserDataProfile): IUserDataProfile {
+ 	const isAgentsWindowProfile = id === AGENTS_WINDOW_PROFILE_ID;
++	const extensionsFile = defaultProfile && location.scheme === Schemas.vscodeRemote ? 'web-extensions.json' : 'extensions.json';
+ 	return {
+ 		id,
+ 		name,
+@@ -199,7 +201,7 @@
+ 		tasksResource: defaultProfile && options?.useDefaultFlags?.tasks ? defaultProfile.tasksResource : joinPath(location, 'tasks.json'),
+ 		snippetsHome: defaultProfile && options?.useDefaultFlags?.snippets ? defaultProfile.snippetsHome : joinPath(location, 'snippets'),
+ 		promptsHome: defaultProfile && options?.useDefaultFlags?.prompts ? defaultProfile.promptsHome : joinPath(location, 'prompts'),
+-		extensionsResource: defaultProfile && options?.useDefaultFlags?.extensions ? defaultProfile.extensionsResource : joinPath(location, 'extensions.json'),
++		extensionsResource: defaultProfile && options?.useDefaultFlags?.extensions ? defaultProfile.extensionsResource : joinPath(location, extensionsFile),
+ 		mcpResource: defaultProfile && options?.useDefaultFlags?.mcp ? defaultProfile.mcpResource : joinPath(location, 'mcp.json'),
+ 		languageModelsResource: defaultProfile && options?.useDefaultFlags?.languageModels ? defaultProfile.languageModelsResource : joinPath(location, 'chatLanguageModels.json'),
+ 		agentPluginsHome: defaultProfile ? defaultProfile.agentPluginsHome : joinPath(location, 'agent-plugins'),
+Index: code-server/lib/vscode/src/vs/workbench/services/extensionManagement/browser/webExtensionsScannerService.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/workbench/services/extensionManagement/browser/webExtensionsScannerService.ts
++++ code-server/lib/vscode/src/vs/workbench/services/extensionManagement/browser/webExtensionsScannerService.ts
+@@ -8,7 +8,8 @@
+ import { IScannedExtension, IWebExtensionsScannerService, ScanOptions } from '../common/extensionManagement.js';
+ import { isWeb, Language } from '../../../../base/common/platform.js';
+ import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
+-import { joinPath } from '../../../../base/common/resources.js';
++import { Schemas } from '../../../../base/common/network.js';
++import { dirname, joinPath } from '../../../../base/common/resources.js';
+ import { URI, UriComponents } from '../../../../base/common/uri.js';
+ import { FileOperationError, FileOperationResult, IFileService } from '../../../../platform/files/common/files.js';
+ import { Queue } from '../../../../base/common/async.js';
+@@ -857,6 +858,24 @@
+ 		return this.withWebExtensions(this.systemExtensionsCacheResource, updateFn);
+ 	}
+ 
++	private async readWebExtensions(file: URI): Promise<VSBuffer> {
++		try {
++			return (await this.fileService.readFile(file)).value;
++		} catch (error) {
++			if ((<FileOperationError>error).fileOperationResult !== FileOperationResult.FILE_NOT_FOUND
++				|| file.scheme !== Schemas.vscodeRemote || basename(file.path) !== 'web-extensions.json') {
++				throw error;
++			}
++		}
++
++		const legacyFile = joinPath(dirname(file), 'extensions.json');
++		const legacyExtensions: IStoredWebExtension[] = JSON.parse((await this.fileService.readFile(legacyFile)).value.toString());
++		const webExtensions = legacyExtensions.filter(e => e.location?.scheme === Schemas.http || e.location?.scheme === Schemas.https);
++		const content = VSBuffer.fromString(JSON.stringify(webExtensions));
++		await this.fileService.createFile(file, content);
++		return content;
++	}
++
+ 	private async withWebExtensions(file: URI | undefined, updateFn?: (extensions: IWebExtension[]) => IWebExtension[]): Promise<IWebExtension[]> {
+ 		if (!file) {
+ 			return [];
+@@ -866,8 +885,8 @@
+ 
+ 			// Read
+ 			try {
+-				const content = await this.fileService.readFile(file);
+-				const storedWebExtensions: IStoredWebExtension[] = JSON.parse(content.value.toString());
++				const content = await this.readWebExtensions(file);
++				const storedWebExtensions: IStoredWebExtension[] = JSON.parse(content.toString());
+ 				for (const e of storedWebExtensions) {
+ 					if (!e.location || !e.identifier || !e.version) {
+ 						this.logService.info('Ignoring invalid extension while scanning', storedWebExtensions);
