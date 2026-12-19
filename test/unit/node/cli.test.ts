@@ -283,6 +283,15 @@ describe("parser", () => {
     )
   })
 
+  it("should parse startup-timeout-seconds and reject anything but a positive whole number", () => {
+    expect(parse(["--startup-timeout-seconds", "60"])).toEqual({ "startup-timeout-seconds": 60 })
+    for (const value of ["0", "0.5", "-1", "abc", "1e3"]) {
+      expect(() => parse([`--startup-timeout-seconds=${value}`])).toThrowError(
+        /--startup-timeout-seconds must be a whole number of seconds greater than 0/,
+      )
+    }
+  })
+
   it("should error if idle-timeout-seconds is too low", () => {
     expect(() => parse(["--idle-timeout-seconds=60"])).toThrowError(
       /--idle-timeout-seconds must be greater than 60 seconds/,
@@ -522,6 +531,32 @@ describe("parser", () => {
       "reconnection-grace-time": "86400",
     })
     delete process.env.CODE_SERVER_RECONNECTION_GRACE_TIME
+  })
+
+  it("should use env var CODE_SERVER_STARTUP_TIMEOUT_SECONDS for the startup timeout", async () => {
+    const [setValue, resetValue] = useEnv("CODE_SERVER_STARTUP_TIMEOUT_SECONDS")
+    try {
+      setValue("60")
+      expect(await setDefaults(parse([]))).toEqual({
+        ...defaults,
+        "startup-timeout-seconds": 60,
+      })
+
+      // Like CODE_SERVER_IDLE_TIMEOUT_SECONDS, the env var wins over the flag.
+      expect(await setDefaults(parse(["--startup-timeout-seconds", "5"]))).toEqual({
+        ...defaults,
+        "startup-timeout-seconds": 60,
+      })
+
+      for (const value of ["0", "0.5", "-1", "abc", "1e3"]) {
+        setValue(value)
+        await expect(setDefaults(parse([]))).rejects.toThrow(
+          /CODE_SERVER_STARTUP_TIMEOUT_SECONDS must be a whole number of seconds greater than 0/,
+        )
+      }
+    } finally {
+      resetValue()
+    }
   })
 
   it("should error if password passed in", () => {

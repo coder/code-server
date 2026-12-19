@@ -105,6 +105,7 @@ export interface UserProvidedArgs extends UserProvidedCodeArgs {
   "abs-proxy-base-path"?: string
   i18n?: string
   "idle-timeout-seconds"?: number
+  "startup-timeout-seconds"?: number
   "vscode-option"?: string[]
   /* Positional arguments. */
   _?: string[]
@@ -354,6 +355,11 @@ export const options: Options<Required<UserProvidedArgs>> = {
     type: "number",
     description: "Timeout in seconds to wait before shutting down when idle.",
   },
+  "startup-timeout-seconds": {
+    type: "number",
+    description:
+      "Seconds to wait for code-server to start before giving up (default 10). Also CODE_SERVER_STARTUP_TIMEOUT_SECONDS.",
+  },
   "reconnection-grace-time": {
     type: "string",
     description:
@@ -397,6 +403,9 @@ export const optionDescriptions = (opts: Partial<Options<Required<UserProvidedAr
     )
   })
 }
+
+/** True for a whole number of seconds greater than 0, like "10" (not "0.5"). */
+const isWholeSeconds = (value: string): boolean => /^\d+$/.test(value) && parseInt(value, 10) > 0
 
 /**
  * Parse arguments into UserProvidedArgs.  This should not go beyond checking
@@ -489,6 +498,10 @@ export const parse = (
 
       if (key === "cookie-max-age-seconds" && !(Number(value) > 0)) {
         throw new Error("--cookie-max-age-seconds must be a positive number of seconds.")
+      }
+
+      if (key === "startup-timeout-seconds" && !isWholeSeconds(value)) {
+        throw new Error("--startup-timeout-seconds must be a whole number of seconds greater than 0.")
       }
 
       if (option.type === OptionalString && value === "false") {
@@ -720,6 +733,13 @@ export async function setDefaults(cliArgs: UserProvidedArgs, configArgs?: Config
       throw new Error("--idle-timeout-seconds must be greater than 60 seconds.")
     }
     args["idle-timeout-seconds"] = Number(process.env.CODE_SERVER_IDLE_TIMEOUT_SECONDS)
+  }
+
+  if (process.env.CODE_SERVER_STARTUP_TIMEOUT_SECONDS) {
+    if (!isWholeSeconds(process.env.CODE_SERVER_STARTUP_TIMEOUT_SECONDS)) {
+      throw new Error("CODE_SERVER_STARTUP_TIMEOUT_SECONDS must be a whole number of seconds greater than 0.")
+    }
+    args["startup-timeout-seconds"] = parseInt(process.env.CODE_SERVER_STARTUP_TIMEOUT_SECONDS, 10)
   }
 
   // Ensure they're not readable by child processes.

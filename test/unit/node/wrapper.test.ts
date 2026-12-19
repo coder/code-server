@@ -1,4 +1,5 @@
 import * as cp from "child_process"
+import { EventEmitter } from "events"
 import { DefaultedArgs } from "../../../src/node/cli"
 import { ChildProcess, ParentProcess, isChild } from "../../../src/node/wrapper"
 
@@ -22,6 +23,55 @@ describe("wrapper", () => {
       })
       await parent.start({} as DefaultedArgs)
       expect(await exited).toBe(137)
+    })
+
+    describe("startup timeout", () => {
+      afterEach(() => {
+        jest.useRealTimers()
+      })
+
+      // A child that never starts on its own; the test sends its handshake.
+      function startWithFakeChild(args: Partial<DefaultedArgs>) {
+        jest.useFakeTimers()
+        const parent = new ParentProcess("1")
+        const child = Object.assign(new EventEmitter(), { send: jest.fn() })
+        jest.spyOn(parent as any, "spawn").mockReturnValue(child)
+        const started = parent.start(args as DefaultedArgs).then(
+          () => "started",
+          (error: Error) => error.message,
+        )
+        return { child, started }
+      }
+
+      it("should give up after 10 seconds by default", async () => {
+        const { started } = startWithFakeChild({})
+        jest.advanceTimersByTime(10000)
+        expect(await started).toBe(
+          "timed out waiting for the inner process to start (currently 10 seconds); use --startup-timeout-seconds to wait longer",
+        )
+      })
+
+      it("should wait as long as --startup-timeout-seconds", async () => {
+        const { child, started } = startWithFakeChild({ "startup-timeout-seconds": 30 })
+        jest.advanceTimersByTime(29000)
+        child.emit("message", { type: "handshake" })
+        expect(await started).toBe("started")
+        expect(child.send).toHaveBeenCalledWith(expect.objectContaining({ type: "handshake" }))
+      })
+
+      it("should give up after --startup-timeout-seconds", async () => {
+        const { started } = startWithFakeChild({ "startup-timeout-seconds": 30 })
+        jest.advanceTimersByTime(30000)
+        expect(await started).toMatch(/\(currently 30 seconds\)/)
+      })
+
+      it("should not time out right away for a timeout too big for setTimeout", async () => {
+        // Node fires delays above 2^31-1 ms immediately, so this must be clamped.
+        const { child, started } = startWithFakeChild({ "startup-timeout-seconds": 1e10 })
+        jest.advanceTimersByTime(60000)
+        child.emit("message", { type: "handshake" })
+        expect(await started).toBe("started")
+      })
     })
   })
 

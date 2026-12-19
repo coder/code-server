@@ -9,6 +9,9 @@ import { paths } from "./util"
 
 const timeoutInterval = 10000 // 10s, matches VS Code's timeouts.
 
+// setTimeout fires right away for anything above this (~24 days), so clamp to it.
+const maxTimeoutInterval = 2 ** 31 - 1
+
 // Fd 3 in the child is the IPC channel, so the inherited socket goes to fd 4.
 const CHILD_SOCKET_FD = 4
 
@@ -23,6 +26,8 @@ export function onMessage<M, T extends M>(
   proc: cp.ChildProcess | NodeJS.Process,
   fn: (message: M) => message is T,
   customLogger?: Logger,
+  timeoutMs = timeoutInterval,
+  timeoutMessage = "timed out",
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const cleanup = () => {
@@ -34,8 +39,8 @@ export function onMessage<M, T extends M>(
 
     const timeout = setTimeout(() => {
       cleanup()
-      reject(new Error("timed out"))
-    }, timeoutInterval)
+      reject(new Error(timeoutMessage))
+    }, timeoutMs)
 
     const onError = (error: Error) => {
       cleanup()
@@ -362,12 +367,15 @@ export class ParentProcess extends Process {
     if (!this.args) {
       throw new Error("started without args")
     }
+    const timeoutSeconds = this.args["startup-timeout-seconds"] || timeoutInterval / 1000
     const message = await onMessage<ChildMessage, ChildHandshakeMessage>(
       child,
       (message): message is ChildHandshakeMessage => {
         return message.type === "handshake"
       },
       this.logger,
+      Math.min(timeoutSeconds * 1000, maxTimeoutInterval),
+      `timed out waiting for the inner process to start (currently ${timeoutSeconds} seconds); use --startup-timeout-seconds to wait longer`,
     )
     this.logger.debug("got message", field("message", message))
     const args = typeof this.args["socket-fd"] === "number" ? { ...this.args, "socket-fd": CHILD_SOCKET_FD } : this.args
