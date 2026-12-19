@@ -56,8 +56,12 @@ export const register = async (
   app.router.disable("x-powered-by")
   app.wsRouter.disable("x-powered-by")
 
-  app.router.use(cookieParser())
-  app.wsRouter.use(cookieParser())
+  const basePath = args["server-base-path"] || "/"
+  const router = express.Router()
+  const wsRouter = express.Router()
+
+  router.use(cookieParser())
+  wsRouter.use(cookieParser())
 
   const settings = new SettingsProvider<CoderSettings>(path.join(args["user-data-dir"], "coder.json"))
   const updater = new UpdateProvider("https://api.github.com/repos/coder/code-server/releases/latest", settings)
@@ -83,50 +87,48 @@ export const register = async (
     next()
   }
 
-  app.router.use(common)
-  app.wsRouter.use(common)
+  router.use(common)
+  wsRouter.use(common)
 
-  app.router.use(/.*/, async (req, res, next) => {
+  router.use(/.*/, async (req, res, next) => {
     // If we're handling TLS ensure all requests are redirected to HTTPS.
-    // TODO: This does *NOT* work if you have a base path since to specify the
-    // protocol we need to specify the whole path.
     if (args.cert && !(req.connection as tls.TLSSocket).encrypted) {
       return res.redirect(`https://${req.headers.host}${req.originalUrl}`)
     }
     next()
   })
 
-  app.router.get(["/security.txt", "/.well-known/security.txt"], async (_, res) => {
+  router.get(["/security.txt", "/.well-known/security.txt"], async (_, res) => {
     const resourcePath = path.resolve(rootPath, "src/browser/security.txt")
     res.set("Content-Type", getMediaMime(resourcePath))
     res.send(await fs.readFile(resourcePath))
   })
 
-  app.router.get("/robots.txt", async (_, res) => {
+  router.get("/robots.txt", async (_, res) => {
     const resourcePath = path.resolve(rootPath, "src/browser/robots.txt")
     res.set("Content-Type", getMediaMime(resourcePath))
     res.send(await fs.readFile(resourcePath))
   })
 
-  app.router.use("/", domainProxy.router)
-  app.wsRouter.use("/", domainProxy.wsRouter.router)
+  router.use("/", domainProxy.router)
+  wsRouter.use("/", domainProxy.wsRouter.router)
 
-  app.router.all("/proxy/:port{/*path}", async (req, res) => {
+  router.all("/proxy/:port{/*path}", async (req, res) => {
     await pathProxy.proxy(req, res)
   })
-  app.wsRouter.get("/proxy/:port{/*path}", async (req) => {
+  wsRouter.get("/proxy/:port{/*path}", async (req) => {
     await pathProxy.wsProxy(req as unknown as WebsocketRequest)
   })
   // These two routes pass through the path directly.
   // So the proxied app must be aware it is running
   // under /absproxy/<someport>/
-  app.router.all("/absproxy/:port{/*path}", async (req, res) => {
+  router.all("/absproxy/:port{/*path}", async (req, res) => {
     await pathProxy.proxy(req, res, {
       passthroughPath: true,
       proxyBasePath: args["abs-proxy-base-path"],
     })
   })
-  app.wsRouter.get("/absproxy/:port{/*path}", async (req) => {
+  wsRouter.get("/absproxy/:port{/*path}", async (req) => {
     await pathProxy.wsProxy(req as unknown as WebsocketRequest, {
       passthroughPath: true,
       proxyBasePath: args["abs-proxy-base-path"],
@@ -135,20 +137,20 @@ export const register = async (
 
   // Reject compressed request bodies so unauthenticated requests cannot reach
   // the zlib/Brotli decoders. Browsers never compress request bodies.
-  app.router.use(express.json({ inflate: false }))
-  app.router.use(express.urlencoded({ extended: true, inflate: false }))
+  router.use(express.json({ inflate: false }))
+  router.use(express.urlencoded({ extended: true, inflate: false }))
 
   const appIcon = args["app-icon"]
   if (appIcon) {
     // Every page links to the bundled icons, including VS Code's workbench, so
     // serving the custom icon in their place replaces it everywhere.
-    app.router.get(
+    router.get(
       bundledIconPaths.map((iconPath) => `/_static/${iconPath}`),
       (_, res) => res.sendFile(appIcon.path, { dotfiles: "allow" }),
     )
   }
 
-  app.router.use(
+  router.use(
     "/_static",
     express.static(rootPath, {
       cacheControl: commit !== "development",
@@ -158,39 +160,52 @@ export const register = async (
         // this is required to allow it to register a higher scope (by default
         // the browser only allows it to register from its own path or lower).
         if (path.endsWith("/serviceWorker.js")) {
-          res.setHeader("Service-Worker-Allowed", "/")
+          res.setHeader("Service-Worker-Allowed", `${args["server-base-path"] ?? ""}/`)
         }
       },
     }),
   )
 
-  app.router.use("/healthz", health.router)
-  app.wsRouter.use("/healthz", health.wsRouter.router)
+  router.use("/healthz", health.router)
+  wsRouter.use("/healthz", health.wsRouter.router)
 
   if (args.auth === AuthType.Password) {
-    app.router.use("/login", login.router)
-    app.router.use("/logout", logout.router)
+    router.use("/login", login.router)
+    router.use("/logout", logout.router)
   } else {
-    app.router.all("/login", (req, res) => redirect(req, res, "/", {}))
-    app.router.all("/logout", (req, res) => redirect(req, res, "/", {}))
+    router.all("/login", (req, res) => redirect(req, res, "/", {}))
+    router.all("/logout", (req, res) => redirect(req, res, "/", {}))
   }
 
-  app.router.use("/update", update.router)
+  router.use("/update", update.router)
 
   // For historic reasons we also load at /vscode because the root was replaced
   // by a plugin in v1 of Coder.  The plugin system (which was for internal use
   // only) has been removed, but leave the additional route for now.
   for (const routePrefix of ["/vscode", "/"]) {
-    app.router.use(routePrefix, vscode.router)
-    app.wsRouter.use(routePrefix, vscode.wsRouter.router)
+    router.use(routePrefix, vscode.router)
+    wsRouter.use(routePrefix, vscode.wsRouter.router)
   }
 
-  app.router.use(() => {
+  router.use(() => {
     throw new HttpError("Not Found", HttpCode.NotFound)
   })
 
-  app.router.use(errorHandler)
-  app.wsRouter.use(wsErrorHandler)
+  router.use(errorHandler)
+  wsRouter.use(wsErrorHandler)
+
+  if (basePath !== "/") {
+    const redirectBasePathToSlash: express.RequestHandler = (req, res, next) => {
+      if (req.path === basePath) {
+        return res.redirect(308, `${basePath}/${req.url.slice(basePath.length)}`)
+      }
+      next()
+    }
+    app.router.use(redirectBasePathToSlash)
+  }
+
+  app.router.use(basePath, router)
+  app.wsRouter.use(basePath, wsRouter)
 
   return {
     disposeRoutes: () => {

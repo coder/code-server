@@ -12,7 +12,7 @@ import { isNodeJSErrnoException } from "./util"
 import { EditorSessionManager, makeEditorSessionManagerServer } from "./vscodeSocket"
 import { handleUpgrade } from "./wsRouter"
 
-type SocketOptions = { socket: string; "socket-mode"?: string }
+type SocketOptions = { "socket-path": string; "socket-mode"?: string }
 type FdOptions = { "socket-fd": number }
 type ListenOptions = DefaultedArgs | SocketOptions | FdOptions
 
@@ -28,7 +28,7 @@ export interface App extends Disposable {
 }
 
 const isSocketOpts = (opts: ListenOptions): opts is SocketOptions => {
-  return !!(opts as SocketOptions).socket || !(opts as DefaultedArgs).host
+  return !!(opts as SocketOptions)["socket-path"] || !(opts as DefaultedArgs).host
 }
 
 export const isFdOpts = (opts: ListenOptions): opts is FdOptions => {
@@ -38,7 +38,7 @@ export const isFdOpts = (opts: ListenOptions): opts is FdOptions => {
 export const listen = async (server: http.Server, opts: ListenOptions) => {
   if (!isFdOpts(opts) && isSocketOpts(opts)) {
     try {
-      await fs.unlink(opts.socket)
+      await fs.unlink(opts["socket-path"])
     } catch (error: any) {
       handleArgsSocketCatchError(error)
     }
@@ -54,7 +54,7 @@ export const listen = async (server: http.Server, opts: ListenOptions) => {
     if (isFdOpts(opts)) {
       server.listen({ fd: opts["socket-fd"] }, onListen)
     } else if (isSocketOpts(opts)) {
-      server.listen(opts.socket, onListen)
+      server.listen(opts["socket-path"], onListen)
     } else {
       // [] is the correct format when using :: but Node errors with them.
       server.listen(opts.port, opts.host.replace(/^\[|\]$/g, ""), onListen)
@@ -65,7 +65,7 @@ export const listen = async (server: http.Server, opts: ListenOptions) => {
   // listening. Otherwise, the socket may not have been created yet.
   if (!isFdOpts(opts) && isSocketOpts(opts)) {
     if (opts["socket-mode"]) {
-      await fs.chmod(opts.socket, opts["socket-mode"])
+      await fs.chmod(opts["socket-path"], opts["socket-mode"])
     }
   }
 }
@@ -134,7 +134,7 @@ export const ensureAddress = (server: http.Server, protocol: string, socketFd?: 
 
 /**
  * Handles the error that occurs in the catch block
- * after we try fs.unlink(args.socket).
+ * after we try fs.unlink(args["socket-path"]).
  *
  * We extracted into a function so that we could
  * test this logic more easily.

@@ -1,6 +1,6 @@
 import { Request, Router } from "express"
 import { HttpCode, HttpError } from "../../common/http"
-import { getHost, ensureProxyEnabled, authenticated, ensureAuthenticated, ensureOrigin, redirect, self } from "../http"
+import { getHost, ensureProxyEnabled, authenticated, ensureAuthenticated, ensureOrigin, getInternalOriginalUrl, redirect } from "../http"
 import { proxy } from "../proxy"
 import { Router as WsRouter } from "../wsRouter"
 
@@ -83,8 +83,8 @@ router.all(/.*/, async (req, res, next) => {
       if (/\/login\/?/.test(req.path)) {
         return next()
       }
-      // Redirect all other pages to the login.
-      const to = self(req)
+      // Redirect all other pages to the login, without the public server base path.
+      const to = getInternalOriginalUrl(req).split("?")[0]
       return redirect(req, res, "login", {
         to: to !== "/" ? to : undefined,
       })

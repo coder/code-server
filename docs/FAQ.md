@@ -595,7 +595,7 @@ systemctl --user enable --now code-server.socket
 ```
 
 code-server will start on the first connection and listen on the socket
-systemd created. `--socket-fd` takes precedence over `--socket` and
+systemd created. `--socket-fd` takes precedence over `--socket-path` and
 `--bind-addr`/`--port`/`--host`, and `--socket-mode` is ignored because
 systemd owns the socket's permissions.
 

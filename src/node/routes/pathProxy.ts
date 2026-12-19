@@ -1,6 +1,6 @@
 import { Request, Response } from "express"
 import { HttpCode, HttpError } from "../../common/http"
-import { ensureProxyEnabled, authenticated, ensureAuthenticated, ensureOrigin, redirect, self } from "../http"
+import { ensureProxyEnabled, authenticated, ensureAuthenticated, ensureOrigin, getInternalOriginalUrl, redirect } from "../http"
 import { proxy as _proxy } from "../proxy"
 import type { WebsocketRequest } from "../wsRouter"
 
@@ -20,7 +20,7 @@ const getProxyTarget = (
   const basePath = (opts?.proxyBasePath || "").replace(/\/+$/, "")
   // Parsing resolves dot segments (including encoded ones like %2e%2e) so the
   // upstream receives a normalized path. The query string is left untouched.
-  const target = URL.parse(`http://0.0.0.0:${port}${basePath}/${req.originalUrl.slice(base.length)}`)
+  const target = URL.parse(`http://0.0.0.0:${port}${basePath}/${getInternalOriginalUrl(req).slice(base.length)}`)
   if (!target) {
     throw new HttpError("Invalid path", HttpCode.BadRequest)
   }
@@ -47,7 +47,8 @@ export async function proxy(
   } else if (!(await authenticated(req))) {
     // If visiting the root (/:port only) redirect to the login page.
     if (!req.params.path || req.params.path === "/") {
-      const to = self(req)
+      // Keep the post-login return target relative to the app, without the public server base path.
+      const to = getInternalOriginalUrl(req).split("?")[0]
       return redirect(req, res, "login", {
         to: to !== "/" ? to : undefined,
       })
