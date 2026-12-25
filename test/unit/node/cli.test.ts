@@ -629,6 +629,40 @@ describe("parser", () => {
       "disable-update-check": true,
     })
   })
+  it("should ignore options without a value in the config file", async () => {
+    const configContents = `
+      auth: password
+      password:
+      user-data-dir: ~
+      proxy-domain:
+        # - example.com
+    `
+    const configArgs = parseConfigFile(configContents, "/fake-config-path")
+    expect(configArgs).toEqual({
+      config: "/fake-config-path",
+      auth: "password",
+    })
+    await setDefaults(parse([]), configArgs)
+    expect(process.env.VSCODE_PROXY_URI).toBeUndefined()
+
+    // The value of `cert` is optional, so this is the same as `cert: true`.
+    expect(parseConfigFile("cert:", "/fake-config-path")).toEqual({
+      config: "/fake-config-path",
+      cert: new OptionalString(undefined),
+    })
+    expect(parseConfigFile("proxy-domain: [~, example.com]", "/fake-config-path")).toEqual({
+      config: "/fake-config-path",
+      "proxy-domain": ["example.com"],
+    })
+    // Flags do not take a value and unknown options are still an error.
+    for (const value of ["", " [~]"]) {
+      expect(parseConfigFile(`disable-file-downloads:${value}`, "/fake-config-path")).toEqual({
+        config: "/fake-config-path",
+        "disable-file-downloads": true,
+      })
+      expect(() => parseConfigFile(`bogus:${value}`, "/fake-config-path")).toThrowError("Unknown option")
+    }
+  })
   it("should use last flag", async () => {
     expect(parse(["--port", "8081", "--port", "8082"])).toEqual({
       port: 8082,

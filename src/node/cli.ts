@@ -855,10 +855,16 @@ export function parseConfigFile(configFile: string, configPath: string): ConfigA
   // This is a temporary measure until we add a proper CLI library.
   const configFileArgv = Object.entries(config)
     .map(([optName, opt]) => {
-      if (opt === true) {
+      const type = options[optName as keyof UserProvidedArgs]?.type
+      const takesValue = type !== undefined && type !== "boolean"
+      if (opt === true || (opt === null && type === OptionalString)) {
         return `--${optName}`
+      } else if (opt === null && takesValue) {
+        // An option that takes a value but has none (for example `password:`) is
+        // unset; do not pass along the string "null".
+        return []
       } else if (Array.isArray(opt)) {
-        return opt.map((o) => `--${optName}=${o}`)
+        return opt.filter((o) => o !== null || !takesValue).map((o) => `--${optName}=${o}`)
       }
       return `--${optName}=${opt}`
     })
