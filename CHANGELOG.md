@@ -26,6 +26,10 @@ Code v99.99.999
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on
   "Activating...".
+- Opening a file or folder in an existing instance from the command line now
+  works when its name contains `#`, `?` or `%`. Previously the path was cut off
+  at the `#` or `?` (so `code-server ~/projects/C#` opened `~/projects/C`), and
+  `%XX` sequences were decoded.
 
 ## [4.151.0](https://github.com/coder/code-server/releases/tag/v4.151.0) - 2026-12-17
 
