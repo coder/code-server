@@ -352,6 +352,39 @@ describe("proxy", () => {
     }
   })
 
+  it("should return to the proxied page after logging in", async () => {
+    process.env.PASSWORD = "test"
+    codeServer = await integration.setup(["--auth=password", "--proxy-domain=example.com"], "")
+    const port = proxyTarget.port()
+    const domain = { host: `${port}.example.com`, accept: "text/html" }
+    const query = { foo: "/bar/" }
+    const tests: { path: string; headers?: Record<string, string>; query?: Record<string, string> }[] = [
+      { path: `/proxy/${port}` },
+      { path: `/proxy/${port}/` },
+      { path: `/proxy/${port}/`, query },
+      { path: `/absproxy/${port}/` },
+      { path: "/", headers: domain },
+      { path: "/wsup", headers: domain },
+      { path: "/wsup/nested/", headers: domain, query },
+    ]
+    for (const { path, headers, query } of tests) {
+      const page = await codeServer.fetch(path, { headers, redirect: "manual" }, query)
+      expect(page.status).toBe(302)
+      const login = new URL(page.headers.get("location")!)
+      expect(login.pathname).toBe("/login")
+
+      const resp = await codeServer.fetch(
+        login.pathname,
+        { method: "POST", headers, body: new URLSearchParams({ password: "test" }), redirect: "manual" },
+        Object.fromEntries(login.searchParams),
+      )
+      expect(resp.status).toBe(302)
+      const target = new URL(resp.headers.get("location")!)
+      expect(target.pathname).toBe(path)
+      expect(Object.fromEntries(target.searchParams)).toEqual(query || {})
+    }
+  })
+
   it("should not allow OPTIONS without authentication by default", async () => {
     process.env.PASSWORD = "test"
     codeServer = await integration.setup(["--auth=password"])
