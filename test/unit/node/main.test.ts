@@ -1,6 +1,7 @@
 import { promises as fs } from "fs"
 import * as http from "http"
 import * as path from "path"
+import { fileURLToPath, pathToFileURL } from "url"
 import { setDefaults, parse } from "../../../src/node/cli"
 import { loadCustomStrings } from "../../../src/node/i18n"
 import type { OpenCommandPipeArgs } from "../../../src/node/main"
@@ -262,7 +263,7 @@ describe("main", () => {
         })
 
         await requested
-        expect(pipeArgs?.fileURIs).toStrictEqual([file])
+        expect(pipeArgs?.fileURIs).toStrictEqual([pathToFileURL(file).href])
         const marker = pipeArgs?.waitMarkerFilePath
         expect(marker).toBeDefined()
         expect((await fs.stat(marker!)).isFile()).toBe(true)
@@ -279,6 +280,45 @@ describe("main", () => {
         expect(returned).toBe(true)
       } finally {
         jest.useRealTimers()
+        server.close()
+      }
+    })
+
+    it("should send file URIs so names with # and % reach Code intact", async () => {
+      // Code parses these strings as URIs, so a raw path loses everything after
+      // a `#` or `?` and has any `%XX` decoded.
+      const folder = path.join(tempDir, "C#")
+      const file = path.join(folder, "notes #1 50%25.md")
+      await fs.mkdir(folder)
+      await fs.writeFile(file, "")
+
+      let pipeArgs: OpenCommandPipeArgs | undefined
+      const server = http.createServer((req, res) => {
+        let body = ""
+        req.on("data", (chunk) => (body += chunk))
+        req.on("end", () => {
+          pipeArgs = JSON.parse(body)
+          res.end()
+        })
+      })
+      const socketPath =
+        process.platform === "win32"
+          ? String.raw`\\.\pipe\vscode-uri-${path.basename(tempDir)}`
+          : path.join(tempDir, "vscode.sock")
+      await new Promise<void>((resolve) => server.listen(socketPath, resolve))
+
+      try {
+        const args = await setDefaults(
+          parse([`--config=${path.join(tempDir, "config.yaml")}`, `--user-data-dir=${tempDir}`, folder, file]),
+        )
+        const mainModule = await import("../../../src/node/main")
+        await mainModule.openInExistingInstance(args, socketPath)
+
+        expect(pipeArgs?.folderURIs).toStrictEqual([pathToFileURL(folder).href])
+        expect(pipeArgs?.fileURIs).toStrictEqual([pathToFileURL(file).href])
+        expect(fileURLToPath(pipeArgs!.folderURIs[0])).toBe(folder)
+        expect(fileURLToPath(pipeArgs!.fileURIs![0])).toBe(file)
+      } finally {
         server.close()
       }
     })

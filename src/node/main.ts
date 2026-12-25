@@ -3,6 +3,7 @@ import { promises as fs } from "fs"
 import http from "http"
 import * as os from "os"
 import * as path from "path"
+import { pathToFileURL } from "url"
 import { Disposable } from "../common/emitter"
 import { generateUuid, plural } from "../common/util"
 import { createApp, ensureAddress } from "./app"
@@ -87,10 +88,13 @@ export const openInExistingInstance = async (args: DefaultedArgs, socketPath: st
   }
   for (let i = 0; i < args._.length; i++) {
     const fp = args._[i]
+    // Code parses these as URIs, so send file URIs like its own CLI does.  A
+    // bare path would lose anything after a `#` or `?` and have `%XX` decoded.
+    const uri = pathToFileURL(fp).href
     if (await isDirectory(fp)) {
-      pipeArgs.folderURIs.push(fp)
+      pipeArgs.folderURIs.push(uri)
     } else {
-      pipeArgs.fileURIs.push(fp)
+      pipeArgs.fileURIs.push(uri)
     }
   }
   if (pipeArgs.forceNewWindow && pipeArgs.fileURIs.length > 0) {
