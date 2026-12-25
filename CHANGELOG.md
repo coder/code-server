@@ -24,6 +24,10 @@ Code v99.99.999
 
 ### Fixed
 
+- Options that take a value but have none in the config file (for example
+  `password:` or a `proxy-domain:` list with every entry commented out) are now
+  ignored instead of being set to the string "null". A blank `cert:` is now the
+  same as `cert: true`.
 - PDF files now open in the built-in PDF preview instead of getting stuck on
   "Activating...".
 
