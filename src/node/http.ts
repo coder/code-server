@@ -340,7 +340,7 @@ export const getCookieOptions = (req: express.Request): express.CookieOptions =>
  * Return the full path to the current page, preserving any trailing slash.
  */
 export const self = (req: express.Request): string => {
-  return normalize(`${req.baseUrl}${req.originalUrl.endsWith("/") ? "/" : ""}`, true)
+  return normalize(req.originalUrl.split("?", 1)[0], true)
 }
 
 /**

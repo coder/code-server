@@ -26,6 +26,9 @@ Code v99.99.999
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on
   "Activating...".
+- Logging in from a proxied port (`/proxy/<port>`, `/absproxy/<port>`, or a
+  `--proxy-domain` sub-domain) now returns to the page that was requested instead
+  of the root.
 
 ## [4.151.0](https://github.com/coder/code-server/releases/tag/v4.151.0) - 2026-12-17
 
