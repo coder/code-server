@@ -1,0 +1,88 @@
+Use the provided GitHub token in release builds
+
+Code only passes the token from `github-auth` to the browser in development
+builds, so in a release build GITHUB_TOKEN and `github-auth` had no effect.
+
+The GitHub authentication extension only returns a session when its scopes are
+exactly the requested ones, so this also adds the sets of scopes requested by the
+GitHub Pull Requests and GitHub Actions extensions.
+
+The browser stores its secrets, including these sessions, and Code prefers what
+is stored. This makes the provided token win instead, so that changing it works,
+and keeps the stored sessions for any other set of scopes.
+
+To test, start a release build with GITHUB_TOKEN or set github-auth in the config
+file, install the GitHub Pull Requests extension, and sign in. It should use the
+provided token instead of starting a new login. Restart with another token and
+reload the same browser. It should use the new token.
+
+Index: code-server/lib/vscode/src/vs/server/node/webClientServer.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/server/node/webClientServer.ts
++++ code-server/lib/vscode/src/vs/server/node/webClientServer.ts
+@@ -415,11 +415,19 @@
+ 		const resolveWorkspaceURI = (defaultLocation?: string) => defaultLocation && URI.file(resolve(defaultLocation)).with({ scheme: Schemas.vscodeRemote, authority: remoteAuthority });
+ 
+ 		const filePath = FileAccess.asFileUri(`vs/code/browser/workbench/workbench${this._environmentService.isBuilt ? '' : '-dev'}.html`).fsPath;
+-		const authSessionInfo = !this._environmentService.isBuilt && this._environmentService.args['github-auth'] ? {
++		const authSessionInfo = this._environmentService.args['github-auth'] ? {
+ 			id: generateUuid(),
+ 			providerId: 'github',
+ 			accessToken: this._environmentService.args['github-auth'],
+-			scopes: [['user:email'], ['repo']]
++			// Sessions are looked up by their exact set of scopes, so list each set
++			// the GitHub Pull Requests and GitHub Actions extensions ask for.
++			scopes: [
++				['user:email'],
++				['repo'],
++				['read:user', 'user:email', 'repo'],
++				['read:user', 'user:email', 'repo', 'workflow'],
++				['repo', 'workflow'],
++			]
+ 		} : undefined;
+ 
+ 		const linkProtectionTrustedDomains: string[] = [];
+Index: code-server/lib/vscode/src/vs/code/browser/workbench/workbench.ts
+===================================================================
+--- code-server.orig/lib/vscode/src/vs/code/browser/workbench/workbench.ts
++++ code-server/lib/vscode/src/vs/code/browser/workbench/workbench.ts
+@@ -209,7 +209,9 @@
+ 			try {
+ 				const decrypted = JSON.parse(await this.crypto.unseal(encrypted));
+ 
+-				return { ...record, ...decrypted };
++				// The provided token wins over what was stored, otherwise changing it
++				// has no effect on a browser that already stored its secrets.
++				return { ...decrypted, ...this.keepOtherSessions(record, decrypted) };
+ 			} catch (err) {
+ 				// TODO: send telemetry
+ 				console.error('Failed to decrypt secrets from localStorage', err);
+@@ -222,6 +224,28 @@
+ 		return record;
+ 	}
+ 
++	/**
++	 * Add the stored GitHub sessions with scopes we do not provide, since the user
++	 * had to sign in separately to get those.
++	 */
++	private keepOtherSessions(provided: Record<string, string>, stored: Record<string, string>): Record<string, string> {
++		const key = JSON.stringify({ extensionId: 'vscode.github-authentication', key: 'github.auth' });
++		if (!provided[key] || !stored[key]) {
++			return provided;
++		}
++
++		try {
++			const toKey = (session: { scopes: string[] }) => [...session.scopes].sort().join(' ');
++			const sessions: { scopes: string[] }[] = JSON.parse(provided[key]);
++			const seen = new Set(sessions.map(toKey));
++			const others = (JSON.parse(stored[key]) as { scopes: string[] }[]).filter(session => !seen.has(toKey(session)));
++			return { ...provided, [key]: JSON.stringify([...sessions, ...others]) };
++		} catch (err) {
++			console.error('Failed to read stored GitHub sessions', err);
++			return provided;
++		}
++	}
++
+ 	private loadAuthSessionFromElement(): Record<string, string> {
+ 		let authSessionInfo: (AuthenticationSessionInfo & { scopes: string[][] }) | undefined;
+ 		// eslint-disable-next-line eslint-js/no-restricted-syntax

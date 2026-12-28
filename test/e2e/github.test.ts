@@ -1,5 +1,34 @@
 import { test as base } from "@playwright/test"
 import { describe, expect, test } from "./baseFixture"
+import { CodeServerPage } from "./models/CodeServer"
+
+/**
+ * The session code-server hands to the browser, which is where the built-in
+ * GitHub authentication extension gets it from.
+ */
+async function injectedSession(codeServerPage: CodeServerPage): Promise<string | null> {
+  return codeServerPage.page.locator("#vscode-workbench-auth-session").getAttribute("data-settings")
+}
+
+// These only look at what is handed to the browser so they do not need a real
+// token.
+describe("Fake GitHub token", [], { GITHUB_TOKEN: "fake-token" }, () => {
+  test("should inject a session for each set of scopes", async ({ codeServerPage }) => {
+    const session = JSON.parse((await injectedSession(codeServerPage)) || "{}")
+    expect(session).toMatchObject({ providerId: "github", accessToken: "fake-token" })
+    // GitHub Pull Requests.
+    expect(session.scopes).toContainEqual(["read:user", "user:email", "repo"])
+    expect(session.scopes).toContainEqual(["read:user", "user:email", "repo", "workflow"])
+    // GitHub Actions.
+    expect(session.scopes).toContainEqual(["repo", "workflow"])
+  })
+})
+
+describe("Empty GitHub token", [], { GITHUB_TOKEN: "" }, () => {
+  test("should not inject a session", async ({ codeServerPage }) => {
+    expect(await injectedSession(codeServerPage)).toBe("")
+  })
+})
 
 if (process.env.GITHUB_TOKEN) {
   describe("GitHub token", ["--disable-workspace-trust"], {}, () => {

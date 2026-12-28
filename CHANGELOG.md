@@ -26,6 +26,9 @@ Code v99.99.999
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on
   "Activating...".
+- `GITHUB_TOKEN` and the `github-auth` config option work again in release
+  builds. They were being ignored, so the GitHub extensions still asked to sign
+  in.
 
 ## [4.151.0](https://github.com/coder/code-server/releases/tag/v4.151.0) - 2026-12-17
 
