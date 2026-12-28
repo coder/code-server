@@ -26,6 +26,8 @@ Code v99.99.999
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on
   "Activating...".
+- `--skip-auth-preflight` now also passes preflight requests through the domain
+  proxy (`--proxy-domain`). They were rejected with a 401 before.
 
 ## [4.151.0](https://github.com/coder/code-server/releases/tag/v4.151.0) - 2026-12-17
 

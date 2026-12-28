@@ -359,6 +359,34 @@ describe("proxy", () => {
     expect(resp.status).toBe(401)
   })
 
+  it("should not pass OPTIONS to the domain proxy without authentication by default", async () => {
+    process.env.PASSWORD = "test"
+    codeServer = await integration.setup(["--auth=password", "--proxy-domain=example.com"])
+    const reached = jest.fn()
+    e.all("/wsup", (req, res) => {
+      reached()
+      res.sendStatus(204)
+    })
+    const headers = { host: `${proxyTarget.port()}.example.com` }
+    const resp = await codeServer.fetch("/wsup", { method: "OPTIONS", headers })
+    expect(resp.status).toBe(401)
+    expect(reached).not.toHaveBeenCalled()
+  })
+
+  it("should pass OPTIONS to the domain proxy with `skip-auth-preflight` flag", async () => {
+    process.env.PASSWORD = "test"
+    codeServer = await integration.setup(["--auth=password", "--skip-auth-preflight", "--proxy-domain=example.com"])
+    e.all("/wsup", (req, res) => {
+      res.setHeader("Access-Control-Allow-Origin", "https://app.example.com").sendStatus(204)
+    })
+    const headers = { host: `${proxyTarget.port()}.example.com` }
+    const preflight = await codeServer.fetch("/wsup", { method: "OPTIONS", headers })
+    expect(preflight.status).toBe(204)
+    expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe("https://app.example.com")
+    const get = await codeServer.fetch("/wsup", { headers })
+    expect(get.status).toBe(401)
+  })
+
   it("should allow OPTIONS with `skip-auth-preflight` flag", async () => {
     process.env.PASSWORD = "test"
     codeServer = await integration.setup(["--auth=password", "--skip-auth-preflight"])

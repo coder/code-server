@@ -61,13 +61,11 @@ router.all(/.*/, async (req, res, next) => {
 
   ensureProxyEnabled(req)
 
-  if (req.method === "OPTIONS" && req.args["skip-auth-preflight"]) {
-    // Allow preflight requests with `skip-auth-preflight` flag
-    return next()
-  }
+  // Allow preflight requests with `skip-auth-preflight` flag
+  const skipAuth = req.method === "OPTIONS" && req.args["skip-auth-preflight"]
 
   // Must be authenticated to use the proxy.
-  const isAuthenticated = await authenticated(req)
+  const isAuthenticated = skipAuth || (await authenticated(req))
   if (!isAuthenticated) {
     // Let the assets through since they're used on the login page.
     if (req.path.startsWith("/_static/") && req.method === "GET") {
