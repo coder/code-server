@@ -629,6 +629,36 @@ describe("parser", () => {
       "disable-update-check": true,
     })
   })
+  it("should keep text options that look like numbers as written in the config file", () => {
+    const configContents = `
+      password: 007
+      app-name: 1.50
+      github-auth: 123456789012345678901234
+      proxy-domain:
+        - 1e5
+    `
+    expect(parseConfigFile(configContents, "/fake-config-path")).toEqual({
+      config: "/fake-config-path",
+      password: "007",
+      "app-name": "1.50",
+      "github-auth": "123456789012345678901234",
+      "proxy-domain": ["1e5"],
+    })
+  })
+  it("should parse any YAML number for number options in the config file", () => {
+    const configContents = `
+      port: 0x1F90
+      idle-timeout-seconds: 6e2
+      cookie-max-age-seconds: !!int 3600
+    `
+    expect(parseConfigFile(configContents, "/fake-config-path")).toEqual({
+      config: "/fake-config-path",
+      port: 8080,
+      "idle-timeout-seconds": 600,
+      "cookie-max-age-seconds": 3600,
+    })
+    expect(() => parseConfigFile("port:", "/fake-config-path")).toThrowError("--port must be a number")
+  })
   it("should use last flag", async () => {
     expect(parse(["--port", "8081", "--port", "8082"])).toEqual({
       port: 8082,

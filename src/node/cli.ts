@@ -1,7 +1,7 @@
 import { field, Level, logger } from "@coder/logger"
 import * as crypto from "crypto"
 import { promises as fs } from "fs"
-import { load } from "js-yaml"
+import { CORE_SCHEMA, floatCoreTag, intCoreTag, load } from "js-yaml"
 import * as path from "path"
 import { AppIcon } from "./appIcon"
 import { expandTilde, generateCertificate, generatePassword, paths, splitOnFirstEquals } from "./util"
@@ -844,8 +844,10 @@ export function parseConfigFile(configFile: string, configPath: string): ConfigA
     return { config: configPath }
   }
 
+  // Keep numbers as written; otherwise `password: 007` would become "7".
   const config = load(configFile, {
     filename: configPath,
+    schema: CORE_SCHEMA.withTags({ ...intCoreTag, implicit: false }, { ...floatCoreTag, implicit: false }),
   })
   if (!config || typeof config === "string") {
     throw new Error(`invalid config: ${config}`)
@@ -860,7 +862,9 @@ export function parseConfigFile(configFile: string, configPath: string): ConfigA
       } else if (Array.isArray(opt)) {
         return opt.map((o) => `--${optName}=${o}`)
       }
-      return `--${optName}=${opt}`
+      // Number options still take any YAML number, like 0x1F90 or 6e2.
+      const isNumber = options[optName as keyof UserProvidedArgs]?.type === "number"
+      return `--${optName}=${(isNumber && Number(opt)) || opt}`
     })
     .flat()
   const args = parse(configFileArgv, {

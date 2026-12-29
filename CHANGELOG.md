@@ -26,6 +26,9 @@ Code v99.99.999
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on
   "Activating...".
+- Text options in the config file that look like numbers are now kept as
+  written. For example, `password: 007` used to set the password to `7`; if you
+  have been logging in with the converted value, use the one in the file now.
 
 ## [4.151.0](https://github.com/coder/code-server/releases/tag/v4.151.0) - 2026-12-17
 
