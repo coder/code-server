@@ -11,6 +11,7 @@ description: "Answers to all your FAQs: Learn how to expose code-server, use it 
 - [How should I expose code-server to the internet?](#how-should-i-expose-code-server-to-the-internet)
 - [Can I use code-server on the iPad?](#can-i-use-code-server-on-the-ipad)
 - [How does the config file work?](#how-does-the-config-file-work)
+- [How do I configure the MCP OAuth redirect URI?](#how-do-i-configure-the-mcp-oauth-redirect-uri)
 - [How do I make my keyboard shortcuts work?](#how-do-i-make-my-keyboard-shortcuts-work)
 - [Why can't code-server use Microsoft's extension marketplace?](#why-cant-code-server-use-microsofts-extension-marketplace)
 - [How can I request an extension that's missing from the marketplace?](#how-can-i-request-an-extension-thats-missing-from-the-marketplace)
@@ -88,6 +89,31 @@ You can change the config file's location using the `--config` flag or
 `$CODE_SERVER_CONFIG` environment variable.
 
 The default location respects `$XDG_CONFIG_HOME`.
+
+## How do I configure the MCP OAuth redirect URI?
+
+Set `mcp-oauth-redirect-uri` in your code-server configuration and restart
+code-server:
+
+```yaml
+mcp-oauth-redirect-uri: https://ide.example.com/oauth/redirect
+```
+
+You can also pass `--mcp-oauth-redirect-uri` on the command line. The default
+redirect URI is `https://vscode.dev/redirect`.
+
+Point the setting at an OAuth redirect endpoint you operate. After parsing the
+OAuth response parameters, decode the callback URL in `state` once. Validate
+its origin and callback path against your code-server deployment before
+redirecting the browser there with the authorization response. Preserve the
+callback URL's existing query parameters, which identify the pending sign-in.
+Use HTTPS for deployments and ensure the callback is on the editor's origin.
+
+If you register an OAuth client manually, register the exact URI you configured.
+For an existing dynamic registration tied to a previous redirect URI, run
+**Authentication: Remove Dynamic Authentication Providers** from the Command
+Palette, remove the relevant provider, then sign in again to register the new
+URI.
 
 ## How do I make my keyboard shortcuts work?
 

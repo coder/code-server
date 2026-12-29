@@ -27,3 +27,4 @@ remote-storage.diff
 remote-secret-storage.diff
 disable-file-cache.diff
 csp-hashes.diff
+mcp-oauth-redirect-uri.diff

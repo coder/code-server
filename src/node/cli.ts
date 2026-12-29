@@ -48,6 +48,7 @@ export interface UserProvidedCodeArgs {
   "show-versions"?: boolean
   category?: string
   "github-auth"?: string
+  "mcp-oauth-redirect-uri"?: string
   "enable-remote-storage"?: boolean
   "disable-update-check"?: boolean
   "disable-file-downloads"?: boolean
@@ -293,6 +294,10 @@ export const options: Options<Required<UserProvidedArgs>> = {
     type: "string",
     description: "GitHub authentication token (can only be passed in via $GITHUB_TOKEN or the config file).",
   },
+  "mcp-oauth-redirect-uri": {
+    type: "string",
+    description: "Use this redirect URI for MCP OAuth authorization code flows.",
+  },
   "enable-remote-storage": {
     type: "boolean",
     description: "Persist VS Code workbench storage on the remote server instead of browser storage.",
@@ -491,6 +496,10 @@ export const parse = (
         throw new Error("--cookie-max-age-seconds must be a positive number of seconds.")
       }
 
+      if (key === "mcp-oauth-redirect-uri") {
+        validateMcpOAuthRedirectUri(value)
+      }
+
       if (option.type === OptionalString && value === "false") {
         continue
       }
@@ -589,6 +598,32 @@ export interface DefaultedArgs extends ConfigArgs {
   "app-name": string
   /* Positional arguments. */
   _: string[]
+}
+
+function validateMcpOAuthRedirectUri(value: unknown): void {
+  if (value === undefined) {
+    return
+  }
+
+  if (typeof value !== "string") {
+    throw new Error("--mcp-oauth-redirect-uri must be an absolute HTTP or HTTPS URL without credentials or a fragment")
+  }
+
+  const url = URL.parse(value)
+  const schemeEnd = value.indexOf("://")
+  if (
+    !url ||
+    schemeEnd === -1 ||
+    value[schemeEnd + 3] === "/" ||
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    !url.hostname ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    /\s/.test(value)
+  ) {
+    throw new Error("--mcp-oauth-redirect-uri must be an absolute HTTP or HTTPS URL without credentials or a fragment")
+  }
 }
 
 /**
@@ -1021,6 +1056,15 @@ export const parseVscodeOptions = (entries: string[]): Record<string, string | b
     const value: string | boolean =
       typeof rawValue === "undefined" || rawValue === "true" ? true : rawValue === "false" ? false : rawValue
 
+    if (flag === "mcp-oauth-redirect-uri") {
+      if (typeof parsed[flag] !== "undefined") {
+        throw new Error(
+          "--mcp-oauth-redirect-uri must be an absolute HTTP or HTTPS URL without credentials or a fragment",
+        )
+      }
+      validateMcpOAuthRedirectUri(value)
+    }
+
     const existing = parsed[flag]
     if (typeof existing === "undefined") {
       parsed[flag] = value
@@ -1041,7 +1085,7 @@ export const parseVscodeOptions = (entries: string[]): Record<string, string | b
 export const toCodeArgs = async (args: DefaultedArgs): Promise<CodeArgs> => {
   // The passthrough option is ours; VS Code has no idea what it is.
   const { "vscode-option": vscodeOptions, ...rest } = args
-  return {
+  const codeArgs = {
     ...rest,
     /** Type casting. */
     help: !!args.help,
@@ -1050,5 +1094,6 @@ export const toCodeArgs = async (args: DefaultedArgs): Promise<CodeArgs> => {
     log: args.log ? [args.log] : undefined,
     // Last, so that reaching an option code-server does model still works.
     ...parseVscodeOptions(vscodeOptions ?? []),
-  } as CodeArgs
+  }
+  return codeArgs as CodeArgs
 }
