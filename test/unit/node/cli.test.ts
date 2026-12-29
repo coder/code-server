@@ -432,8 +432,8 @@ describe("parser", () => {
     "https://user:password@ide.example.com/callback",
     "https://ide.example.com/callback#fragment",
     "https://ide.example.com/invalid path",
-  ])("should reject an invalid MCP OAuth redirect URI (%s)", async (uri) => {
-    await expect(setDefaults(parse(["--mcp-oauth-redirect-uri", uri]))).rejects.toThrow(
+  ])("should reject an invalid MCP OAuth redirect URI (%s)", (uri) => {
+    expect(() => parse(["--mcp-oauth-redirect-uri", uri])).toThrow(
       "--mcp-oauth-redirect-uri must be an absolute HTTP or HTTPS URL without credentials or a fragment",
     )
   })

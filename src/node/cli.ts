@@ -496,6 +496,10 @@ export const parse = (
         throw new Error("--cookie-max-age-seconds must be a positive number of seconds.")
       }
 
+      if (key === "mcp-oauth-redirect-uri") {
+        validateMcpOAuthRedirectUri(value)
+      }
+
       if (option.type === OptionalString && value === "false") {
         continue
       }
@@ -601,14 +605,22 @@ function validateMcpOAuthRedirectUri(value: unknown): void {
     return
   }
 
-  const url = typeof value === "string" ? URL.parse(value) : null
+  if (typeof value !== "string") {
+    throw new Error("--mcp-oauth-redirect-uri must be an absolute HTTP or HTTPS URL without credentials or a fragment")
+  }
+
+  const url = URL.parse(value)
+  const schemeEnd = value.indexOf("://")
   if (
-    typeof value !== "string" ||
     !url ||
-    !/^https?:\/\/[^/]/i.test(value) ||
-    /[\s#\\]/.test(value) ||
+    schemeEnd === -1 ||
+    value[schemeEnd + 3] === "/" ||
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    !url.hostname ||
     url.username ||
-    url.password
+    url.password ||
+    url.hash ||
+    /\s/.test(value)
   ) {
     throw new Error("--mcp-oauth-redirect-uri must be an absolute HTTP or HTTPS URL without credentials or a fragment")
   }
@@ -621,8 +633,6 @@ function validateMcpOAuthRedirectUri(value: unknown): void {
  */
 export async function setDefaults(cliArgs: UserProvidedArgs, configArgs?: ConfigArgs): Promise<DefaultedArgs> {
   const args = Object.assign({}, configArgs || {}, cliArgs)
-
-  validateMcpOAuthRedirectUri(args["mcp-oauth-redirect-uri"])
 
   if (!args["user-data-dir"]) {
     args["user-data-dir"] = paths.data
@@ -1046,6 +1056,15 @@ export const parseVscodeOptions = (entries: string[]): Record<string, string | b
     const value: string | boolean =
       typeof rawValue === "undefined" || rawValue === "true" ? true : rawValue === "false" ? false : rawValue
 
+    if (flag === "mcp-oauth-redirect-uri") {
+      if (typeof parsed[flag] !== "undefined") {
+        throw new Error(
+          "--mcp-oauth-redirect-uri must be an absolute HTTP or HTTPS URL without credentials or a fragment",
+        )
+      }
+      validateMcpOAuthRedirectUri(value)
+    }
+
     const existing = parsed[flag]
     if (typeof existing === "undefined") {
       parsed[flag] = value
@@ -1076,6 +1095,5 @@ export const toCodeArgs = async (args: DefaultedArgs): Promise<CodeArgs> => {
     // Last, so that reaching an option code-server does model still works.
     ...parseVscodeOptions(vscodeOptions ?? []),
   }
-  validateMcpOAuthRedirectUri(codeArgs["mcp-oauth-redirect-uri"])
   return codeArgs as CodeArgs
 }
