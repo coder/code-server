@@ -9,7 +9,7 @@ const getProxyTarget = (
   opts?: {
     proxyBasePath?: string
   },
-): string => {
+): URL => {
   // If there is a base path, strip it out.
   const base = (req as any).base || ""
   // Cast since we only have one port param.
@@ -29,7 +29,7 @@ const getProxyTarget = (
   if (basePath && target.pathname !== basePath && !target.pathname.startsWith(`${basePath}/`)) {
     throw new HttpError("Invalid path", HttpCode.BadRequest)
   }
-  return target.toString()
+  return target
 }
 
 export async function proxy(
@@ -60,10 +60,9 @@ export async function proxy(
     ;(req as any).base = req.path.split("/").slice(0, 3).join("/")
   }
 
-  _proxy.web(req, res, {
-    ignorePath: true,
-    target: getProxyTarget(req, opts),
-  })
+  const target = getProxyTarget(req, opts)
+  req.url = target.pathname + target.search
+  _proxy.web(req, res, { target: target.origin })
 }
 
 export async function wsProxy(
@@ -82,8 +81,7 @@ export async function wsProxy(
     ;(req as any).base = req.path.split("/").slice(0, 3).join("/")
   }
 
-  _proxy.ws(req, req.ws, req.head, {
-    ignorePath: true,
-    target: getProxyTarget(req, opts),
-  })
+  const target = getProxyTarget(req, opts)
+  req.url = target.pathname + target.search
+  _proxy.ws(req, req.ws, req.head, { target: target.origin })
 }

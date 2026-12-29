@@ -26,6 +26,9 @@ Code v99.99.999
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on
   "Activating...".
+- Repeated slashes in the query string are no longer collapsed when proxying a
+  port. Previously `?url=s3://bucket/key` reached the app as
+  `?url=s3:/bucket/key`.
 
 ## [4.151.0](https://github.com/coder/code-server/releases/tag/v4.151.0) - 2026-12-17
 

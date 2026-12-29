@@ -94,10 +94,8 @@ router.all(/.*/, async (req, res, next) => {
     throw new HttpError("Unauthorized", HttpCode.Unauthorized)
   }
 
-  proxy.web(req, res, {
-    ignorePath: true,
-    target: `http://0.0.0.0:${port}${req.originalUrl}`,
-  })
+  req.url = req.originalUrl
+  proxy.web(req, res, { target: `http://0.0.0.0:${port}` })
 })
 
 export const wsRouter = WsRouter()
@@ -111,8 +109,6 @@ wsRouter.ws(/.*/, async (req, _, next) => {
   ensureProxyEnabled(req)
   ensureOrigin(req)
   await ensureAuthenticated(req)
-  proxy.ws(req, req.ws, req.head, {
-    ignorePath: true,
-    target: `http://0.0.0.0:${port}${req.originalUrl}`,
-  })
+  req.url = req.originalUrl
+  proxy.ws(req, req.ws, req.head, { target: `http://0.0.0.0:${port}` })
 })

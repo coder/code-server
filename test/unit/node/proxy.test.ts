@@ -273,6 +273,31 @@ describe("proxy", () => {
     }
   })
 
+  it("should not collapse slashes in the query string", async () => {
+    const spy = jest.fn()
+    e.get(/\/query$/, (req, res) => {
+      spy(req.originalUrl)
+      res.end()
+    })
+    wsRouter.ws(/\/query$/, async (req) => {
+      spy(req.originalUrl)
+      wss.handleUpgrade(req, req.ws, req.head, () => req.ws.resume())
+    })
+    codeServer = await integration.setup(["--auth=none", "--proxy-domain=example.com"], "")
+    const query = "?a=s3://bucket//key&b=https://one.com&c=https://two.com"
+    for (const test of [
+      { path: `${proxyPath}/query`, expected: "/wsup/query" },
+      { path: `${absProxyPath}/query`, expected: `${absProxyPath}/query` },
+      { path: "/wsup/query", headers: { host: `${proxyTarget.port()}.example.com` }, expected: "/wsup/query" },
+    ]) {
+      spy.mockClear()
+      expect(await codeServer.rawGet(test.path + query, test.headers)).toBe(200)
+      const ws = await codeServer.wsWait(test.path + query, { headers: test.headers })
+      ws.terminate()
+      expect(spy.mock.calls).toEqual([[test.expected + query], [test.expected + query]])
+    }
+  })
+
   it("should normalize the proxied path", async () => {
     const spy = jest.fn()
     e.get(/.*/, (req, res) => {
@@ -290,6 +315,7 @@ describe("proxy", () => {
       { path: `${proxyPath}/../x?q=../y&z=%2e%2e`, expected: "/x?q=../y&z=%2e%2e" },
       { path: `${proxyPath}/a%20b/%E3%81%BB`, expected: "/wsup/a%20b/%E3%81%BB" },
       { path: `${proxyPath}/..%2f..%2fx`, expected: "/wsup/..%2f..%2fx" },
+      { path: `${proxyPath}/../a@b/c`, expected: "/a@b/c" },
     ]) {
       spy.mockClear()
       expect(await codeServer.rawGet(test.path)).toBe(200)
