@@ -4,7 +4,15 @@ import http from "http"
 import proxyServer from "http-proxy"
 import { getCookieSessionName, HttpCode } from "../common/http"
 
-export const proxy = proxyServer.createProxyServer({})
+/**
+ * Use only the origin as the `target` and put the path and query string in
+ * `req.url`.  http-proxy collapses repeated slashes in the target, including the
+ * ones in its query string.
+ *
+ * `toProxy` makes it use `req.url` as it is.  By default it parses it first, and
+ * then takes the start of a path like `//a@b/c` for a host.
+ */
+export const proxy = proxyServer.createProxyServer({ toProxy: true })
 
 // The error handler catches when the proxy fails to connect (for example when
 // there is nothing running on the target port).

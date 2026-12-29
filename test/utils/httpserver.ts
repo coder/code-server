@@ -76,13 +76,13 @@ export class HttpServer {
    * rawGet requests the path exactly as given; unlike fetch() which will
    * normalize it client-side.
    */
-  public rawGet(path: string): Promise<number> {
+  public rawGet(path: string, headers?: http.OutgoingHttpHeaders): Promise<number> {
     const address = ensureAddress(this.hs, "http")
     if (typeof address === "string") {
       throw new Error("Cannot fetch socket path")
     }
     return new Promise((resolve, reject) => {
-      const req = http.request(address, { path, method: "GET" }, (res) => {
+      const req = http.request(address, { path, method: "GET", headers }, (res) => {
         res.resume()
         res.on("end", () => resolve(res.statusCode || 0))
       })
@@ -99,9 +99,8 @@ export class HttpServer {
     if (typeof address === "string") {
       throw new Error("Cannot open websocket to socket path")
     }
-    address.pathname = requestPath
 
-    return new Websocket(address.toString(), options)
+    return new Websocket(new URL(requestPath, address), options)
   }
 
   /**
