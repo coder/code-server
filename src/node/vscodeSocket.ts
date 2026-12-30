@@ -92,32 +92,28 @@ export class EditorSessionManager {
     this.entries.set(entry.socketPath, entry)
   }
 
+  /**
+   * Returns every session, best candidate first: those with a folder that
+   * contains the file before the rest, the most deeply nested folder first, and
+   * the most recently registered first where that is equal.
+   */
   getCandidatesForFile(filePath: string): EditorSessionEntry[] {
-    const matchCheckResults = new Map<string, boolean>()
+    const matchLengths = new Map<string, number>()
 
-    const checkMatch = (entry: EditorSessionEntry): boolean => {
-      if (matchCheckResults.has(entry.socketPath)) {
-        return matchCheckResults.get(entry.socketPath)!
+    // The length of the longest folder that contains the file, or zero if none do.
+    const getMatchLength = (entry: EditorSessionEntry): number => {
+      let length = matchLengths.get(entry.socketPath)
+      if (length === undefined) {
+        const matches = entry.workspace?.folders.filter((folder) => filePath.startsWith(folder.uri.path + path.sep))
+        length = Math.max(0, ...(matches ?? []).map((folder) => folder.uri.path.length))
+        matchLengths.set(entry.socketPath, length)
       }
-      const result = entry.workspace?.folders.some((folder) => filePath.startsWith(folder.uri.path + path.sep)) ?? false
-      matchCheckResults.set(entry.socketPath, result)
-      return result
+      return length
     }
 
     return Array.from(this.entries.values())
       .reverse() // Most recently registered first.
-      .sort((a, b) => {
-        // Matches first.
-        const aMatch = checkMatch(a)
-        const bMatch = checkMatch(b)
-        if (aMatch === bMatch) {
-          return 0
-        }
-        if (aMatch) {
-          return -1
-        }
-        return 1
-      })
+      .sort((a, b) => getMatchLength(b) - getMatchLength(a)) // Stable, so ties keep that order.
   }
 
   deleteSession(socketPath: string): void {

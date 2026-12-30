@@ -26,6 +26,10 @@ Code v99.99.999
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on
   "Activating...".
+- When opening a file from the command line and several windows have a folder
+  that contains it, the window with the most deeply nested folder is used rather
+  than the most recently opened one. For example, a file in a Git worktree inside
+  a repository opens in the worktree's window.
 
 ## [4.151.0](https://github.com/coder/code-server/releases/tag/v4.151.0) - 2026-12-17
 

@@ -169,6 +169,25 @@ describe("EditorSessionManager", () => {
         `${tmpDirPath}/vscode-ipc-aaa.sock`,
       ])
     })
+    it("should prefer the most deeply nested folder", async () => {
+      const manager = new EditorSessionManager()
+      const add = (name: string, ...folders: string[]) =>
+        manager.addSession({
+          workspace: { id: name, folders: folders.map((path) => ({ uri: { path } })) },
+          socketPath: `${tmpDirPath}/vscode-ipc-${name}.sock`,
+        })
+      add("nested-1", "/aaa/bbb")
+      add("nested-2", "/aaa/bbb")
+      // A window with several folders counts by the one the file is in.
+      add("multi", "/much/longer/but/elsewhere", "/aaa")
+      add("parent", "/aaa")
+      add("other", "/ccc")
+      const names = (filePath: string) =>
+        manager.getCandidatesForFile(filePath).map((x) => x.socketPath.replace(/^.*vscode-ipc-(.*)\.sock$/, "$1"))
+      expect(names("/aaa/bbb/some-file:1:1")).toEqual(["nested-2", "nested-1", "parent", "multi", "other"])
+      expect(names("/aaa/some-file:1:1")).toEqual(["parent", "multi", "other", "nested-2", "nested-1"])
+    })
+
     it("should not fail on a window with no folder open", async () => {
       const manager = new EditorSessionManager()
       manager.addSession({
