@@ -48,7 +48,7 @@ const getRoot = async (req: Request, error?: Error): Promise<string> => {
       .replace(/{{I18N_LOGIN_BELOW}}/g, i18n.t("LOGIN_BELOW"))
       .replace(/{{I18N_PASSWORD_PLACEHOLDER}}/g, i18n.t("PASSWORD_PLACEHOLDER"))
       .replace(/{{I18N_SUBMIT}}/g, i18n.t("SUBMIT"))
-      .replace(/{{ERROR}}/, error ? `<div class="error">${escapeHtml(error.message)}</div>` : ""),
+      .replace(/{{ERROR}}/, error ? `<div class="error" dir="auto">${escapeHtml(error.message)}</div>` : ""),
   )
 }
 
