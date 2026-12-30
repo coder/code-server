@@ -352,6 +352,25 @@ describe("proxy", () => {
     }
   })
 
+  it("should proxy domains written with uppercase letters", async () => {
+    e.get("/wsup", (req, res) => {
+      res.json("asher is the best")
+    })
+    // Two domains on purpose: the domain proxy caches its patterns by the
+    // number of proxy domains, so with a single domain this test would reuse
+    // the patterns from the test above and pass without the fix.
+    codeServer = await integration.setup(
+      ["--auth=none", "--proxy-domain=Example.COM", "--proxy-domain=Code-{{port}}.Test.Org"],
+      "",
+    )
+    const port = proxyTarget.port()
+    for (const host of [`${port}.example.com`, `${port}.Example.COM`, `code-${port}.test.org`]) {
+      const resp = await codeServer.fetch("/wsup", { headers: { host } })
+      expect(resp.status).toBe(200)
+      expect(await resp.json()).toBe("asher is the best")
+    }
+  })
+
   it("should not allow OPTIONS without authentication by default", async () => {
     process.env.PASSWORD = "test"
     codeServer = await integration.setup(["--auth=password"])

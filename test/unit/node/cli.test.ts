@@ -554,6 +554,23 @@ describe("parser", () => {
       "proxy-domain": ["{{port}}.coder.com", "{{port}}.coder.org"],
     })
   })
+  it("should lowercase proxy domains", async () => {
+    const args = parse([
+      "--proxy-domain",
+      "*.Coder.COM",
+      "--proxy-domain",
+      "coder.com",
+      "--proxy-domain",
+      "Code-{{port}}.Coder.Org",
+    ])
+    const defaultArgs = await setDefaults(args)
+    expect(defaultArgs).toEqual({
+      ...defaults,
+      "proxy-domain": ["{{port}}.coder.com", "code-{{port}}.coder.org"],
+    })
+    expect(process.env.VSCODE_PROXY_URI).toEqual("//{{port}}.coder.com")
+  })
+
   it("should allow '=,$/' in strings", async () => {
     const args = parse([
       "--disable-update-check",
