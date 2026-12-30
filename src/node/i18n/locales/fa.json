@@ -1,0 +1,13 @@
+{
+  "LOGIN_TITLE": "ورود به {{app}}",
+  "LOGIN_BELOW": "لطفاً در پایین وارد شوید.",
+  "WELCOME": "به {{app}} خوش آمدید",
+  "LOGIN_PASSWORD": "گذرواژه را در فایل پیکربندی ببینید.",
+  "LOGIN_USING_ENV_PASSWORD": "گذرواژه از \u2066$PASSWORD\u2069 تنظیم شده است.",
+  "LOGIN_USING_HASHED_PASSWORD": "گذرواژه از \u2066$HASHED_PASSWORD\u2069 تنظیم شده است.",
+  "SUBMIT": "ورود",
+  "PASSWORD_PLACEHOLDER": "گذرواژه",
+  "LOGIN_RATE_LIMIT": "تعداد تلاش‌های ورود بیش از حد مجاز است!",
+  "MISS_PASSWORD": "گذرواژه وارد نشده است",
+  "INCORRECT_PASSWORD": "گذرواژه نادرست است"
+}

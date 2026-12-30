@@ -1,6 +1,7 @@
 import { promises as fs } from "fs"
 import i18next, { init } from "i18next"
 import * as en from "./locales/en.json"
+import * as fa from "./locales/fa.json"
 import * as ja from "./locales/ja.json"
 import * as th from "./locales/th.json"
 import * as tr from "./locales/tr.json"
@@ -20,6 +21,9 @@ const defaultResources = {
   },
   tr: {
     translation: tr,
+  },
+  fa: {
+    translation: fa,
   },
   ja: {
     translation: ja,
