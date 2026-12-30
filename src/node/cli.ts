@@ -727,8 +727,9 @@ export async function setDefaults(cliArgs: UserProvidedArgs, configArgs?: Config
   delete process.env.HASHED_PASSWORD
   delete process.env.GITHUB_TOKEN
 
-  // Filter duplicate proxy domains and remove any leading `*.`.
-  const proxyDomains = new Set((args["proxy-domain"] || []).map((d) => d.replace(/^\*\./, "")))
+  // Filter duplicate proxy domains and remove any leading `*.`.  Lowercase them
+  // since domains are case-insensitive and hosts are lowercased before matching.
+  const proxyDomains = new Set((args["proxy-domain"] || []).map((d) => d.replace(/^\*\./, "").toLowerCase()))
   const finalProxies = []
 
   for (const proxyDomain of proxyDomains) {
