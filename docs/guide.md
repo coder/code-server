@@ -134,7 +134,7 @@ access code-server on an iPad or do not want to use SSH port forwarding.
    choice). Once you have a domain name, add an A record to your domain that contains your
    instance's IP address.
 
-3. Install [Caddy](https://caddyserver.com/docs/download#debian-ubuntu-raspbian):
+3. Install [Caddy](https://caddyserver.com/docs/install#debian-ubuntu-raspbian):
 
    ```console
    sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https
