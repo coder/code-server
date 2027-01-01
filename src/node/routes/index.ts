@@ -180,6 +180,25 @@ export const register = async (
   // For historic reasons we also load at /vscode because the root was replaced
   // by a plugin in v1 of Coder.  The plugin system (which was for internal use
   // only) has been removed, but leave the additional route for now.
+  //
+  // Redirect the bare /vscode path to /vscode/ so the workbench is always
+  // served from a directory-style URL.  Without the trailing slash the
+  // base-path logic derives the base from the last segment ("vscode"), which
+  // duplicates the prefix in remote resource URLs
+  // (/vscode/vscode/<product>/vscode-remote-resource) and makes them 404.
+  // Keep the Location relative so this still works behind a path-rewriting
+  // reverse proxy, and preserve the query string verbatim.
+  app.router.use("/vscode", (req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      return next()
+    }
+    if (req.originalUrl.split("?")[0] !== "/vscode") {
+      return next()
+    }
+    const queryIndex = req.originalUrl.indexOf("?")
+    const search = queryIndex === -1 ? "" : req.originalUrl.slice(queryIndex)
+    return res.redirect("vscode/" + search)
+  })
   for (const routePrefix of ["/vscode", "/"]) {
     app.router.use(routePrefix, vscode.router)
     app.wsRouter.use(routePrefix, vscode.wsRouter.router)
