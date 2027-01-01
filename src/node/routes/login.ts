@@ -1,3 +1,4 @@
+import { logger } from "@coder/logger"
 import { Router, Request } from "express"
 import { promises as fs } from "fs"
 import { RateLimiter as Limiter } from "limiter"
@@ -75,6 +76,7 @@ router.post<{}, string, { password?: string; base?: string } | undefined, { to?:
   try {
     // Check to see if they exceeded their login attempts
     if (!limiter.canTry()) {
+      logger.debug("login attempt rejected by rate limiter")
       throw new Error(i18n.t("LOGIN_RATE_LIMIT") as string)
     }
 

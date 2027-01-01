@@ -22,6 +22,12 @@ Code v99.99.999
 
 ## Unreleased
 
+### Added
+
+- With `--log debug`, code-server now logs why a request was not authenticated
+  (no session cookie, or one that does not match the password) and when a login
+  attempt is rejected by the rate limiter.
+
 ### Fixed
 
 - PDF files now open in the built-in PDF preview instead of getting stuck on

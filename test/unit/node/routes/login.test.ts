@@ -1,3 +1,4 @@
+import { logger } from "@coder/logger"
 import { RateLimiter } from "../../../../src/node/routes/login"
 import { mockLogger } from "../../../utils/helpers"
 import * as httpserver from "../../../utils/httpserver"
@@ -191,5 +192,94 @@ describe("login", () => {
       expect(resp.status).toBe(200)
       expect(htmlContent).toContain(`欢迎来到 code-server`)
     })
+  })
+})
+
+describe("login debug logging", () => {
+  const previousEnvPassword = process.env.PASSWORD
+  const previousEnvHashedPassword = process.env.HASHED_PASSWORD
+  let codeServer: httpserver.HttpServer | undefined
+
+  beforeAll(() => {
+    mockLogger()
+  })
+
+  afterEach(async () => {
+    // Assigning undefined would set the string "undefined".
+    delete process.env.PASSWORD
+    delete process.env.HASHED_PASSWORD
+    if (previousEnvPassword !== undefined) {
+      process.env.PASSWORD = previousEnvPassword
+    }
+    if (previousEnvHashedPassword !== undefined) {
+      process.env.HASHED_PASSWORD = previousEnvHashedPassword
+    }
+    jest.restoreAllMocks()
+    mockLogger()
+    if (codeServer) {
+      await codeServer.dispose()
+      codeServer = undefined
+    }
+  })
+
+  async function setup(): Promise<httpserver.HttpServer> {
+    codeServer = await integration.setup(["--auth=password"], "")
+    jest.mocked(logger.debug).mockClear()
+    return codeServer
+  }
+
+  // Everything passed to logger.debug, including field values.
+  const logged = () => JSON.stringify(jest.mocked(logger.debug).mock.calls)
+
+  it("should log when there is no session cookie", async () => {
+    process.env.PASSWORD = "test"
+    const server = await setup()
+    await server.fetch("/login", {}, { to: "secret-query" })
+    expect(logged()).toContain("no session cookie")
+    expect(logged()).toContain("/login")
+    expect(logged()).not.toContain("secret-query")
+  })
+
+  it("should log when the cookie does not match the password", async () => {
+    process.env.PASSWORD = "super-secret-password"
+    const server = await setup()
+    await server.fetch("/login", { headers: { Cookie: "code-server-session=wrong-cookie-value" } })
+    expect(logged()).toContain("session cookie did not match password")
+    expect(logged()).not.toContain("wrong-cookie-value")
+    expect(logged()).not.toContain("super-secret-password")
+  })
+
+  it("should log when the cookie does not match the hashed password", async () => {
+    const hashedPassword = "a".repeat(64)
+    process.env.HASHED_PASSWORD = hashedPassword
+    const server = await setup()
+    await server.fetch("/login", { headers: { Cookie: "code-server-session=wrong-cookie-value" } })
+    expect(logged()).toContain("session cookie did not match hashed-password")
+    expect(logged()).not.toContain("wrong-cookie-value")
+    expect(logged()).not.toContain(hashedPassword)
+  })
+
+  it("should not log for a valid cookie", async () => {
+    const hashedPassword = "a".repeat(64)
+    process.env.HASHED_PASSWORD = hashedPassword
+    const server = await setup()
+    await server.fetch("/login", {
+      headers: { Cookie: `code-server-session=${hashedPassword}` },
+      redirect: "manual",
+    })
+    expect(logged()).not.toContain("session cookie")
+  })
+
+  it("should log when the rate limiter rejects a login", async () => {
+    process.env.PASSWORD = "super-secret-password"
+    const server = await setup()
+    jest.spyOn(RateLimiter.prototype, "canTry").mockReturnValue(false)
+    await server.fetch("/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "password=super-secret-password",
+    })
+    expect(logged()).toContain("login attempt rejected by rate limiter")
+    expect(logged()).not.toContain("super-secret-password")
   })
 })

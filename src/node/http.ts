@@ -130,7 +130,17 @@ export const authenticated = async (req: express.Request): Promise<boolean> => {
         hashedPasswordFromArgs: req.args["hashed-password"],
       }
 
-      return await isCookieValid(isCookieValidArgs)
+      const isValid = await isCookieValid(isCookieValidArgs)
+      if (!isValid) {
+        // Never log the cookie, password, or hash, only why the check failed.
+        const setting = hashedPasswordFromArgs ? "hashed-password" : "password"
+        logger.debug(
+          isCookieValidArgs.cookieKey ? `session cookie did not match ${setting}` : "no session cookie",
+          field("cookie", req.cookieSessionName),
+          field("path", req.originalUrl.split("?", 1)[0]),
+        )
+      }
+      return isValid
     }
     default: {
       throw new Error(`Unsupported auth type ${req.args.auth}`)
