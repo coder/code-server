@@ -41,4 +41,37 @@ describe("vscode", () => {
     const resp = await codeServer.fetch("/mint-key", { method: "POST" })
     expect(resp.status).toBe(401)
   })
+
+  it("should redirect /vscode to /vscode/", async () => {
+    codeServer = await integration.setup(["--auth=none"], "")
+    const resp = await codeServer.fetch("/vscode", { redirect: "manual" })
+    expect(resp.status).toBe(302)
+    // node-fetch resolves the relative Location header against the request URL.
+    const location = new URL(resp.headers.get("location") || "")
+    expect(location.pathname).toBe("/vscode/")
+  })
+
+  it("should preserve the query string when redirecting /vscode", async () => {
+    codeServer = await integration.setup(["--auth=none"], "")
+    const resp = await codeServer.fetch(
+      "/vscode",
+      { redirect: "manual" },
+      { folder: "/tmp/project", workspace: "/tmp/test.code-workspace" },
+    )
+    expect(resp.status).toBe(302)
+    const location = new URL(resp.headers.get("location") || "")
+    expect(location.pathname).toBe("/vscode/")
+    expect(location.search).toBe("?folder=%2Ftmp%2Fproject&workspace=%2Ftmp%2Ftest.code-workspace")
+  })
+
+  it("should not redirect /vscode/ or other paths under /vscode", async () => {
+    codeServer = await integration.setup(["--auth=none"], "")
+    const manifest = await codeServer.fetch("/vscode/manifest.json", { redirect: "manual" })
+    expect(manifest.status).toBe(200)
+    expect(manifest.headers.get("location")).toBeNull()
+
+    const withSlash = await codeServer.fetch("/vscode/", { redirect: "manual" })
+    expect(withSlash.status).not.toBe(302)
+    expect(withSlash.headers.get("location")).toBeNull()
+  })
 })
