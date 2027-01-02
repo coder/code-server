@@ -202,11 +202,17 @@ export const runCodeServer = async (
     logger.info(`  - Idle timeout set to ${args["idle-timeout-seconds"]} seconds`)
 
     let idleShutdownTimer: NodeJS.Timeout | undefined
-    const startIdleShutdownTimer = () => {
+    // Node reduces delays above the signed 32-bit limit to 1 ms.
+    const maxDelay = 2 ** 31 - 1
+    const startIdleShutdownTimer = (remaining = args["idle-timeout-seconds"]! * 1000) => {
+      if (remaining > maxDelay) {
+        idleShutdownTimer = setTimeout(() => startIdleShutdownTimer(remaining - maxDelay), maxDelay)
+        return
+      }
       idleShutdownTimer = setTimeout(() => {
         logger.warn(`Idle timeout of ${args["idle-timeout-seconds"]} seconds exceeded`)
         wrapper.exit(0)
-      }, args["idle-timeout-seconds"]! * 1000)
+      }, remaining)
     }
 
     startIdleShutdownTimer()
