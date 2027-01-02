@@ -175,14 +175,14 @@ describe("main", () => {
       expect(mockedLoadCustomStrings).toHaveBeenCalledWith(nonExistentFile)
     })
 
-    it("should shut down after --idle-timeout-seconds without activity", async () => {
+    it.each([120, 30 * 24 * 60 * 60])("should shut down after %i idle seconds", async (seconds) => {
       const cliArgs = parse([
         `--config=${path.join(tempDir, "config.yaml")}`,
         `--user-data-dir=${tempDir}`,
         "--bind-addr=localhost:0",
         "--log=warn",
         "--auth=none",
-        "--idle-timeout-seconds=120",
+        `--idle-timeout-seconds=${seconds}`,
       ])
       const args = await setDefaults(cliArgs)
 
@@ -205,7 +205,7 @@ describe("main", () => {
         const result = await mainModule.runCodeServer(args)
 
         // The timeout is given in seconds.
-        jest.advanceTimersByTime(119 * 1000)
+        jest.advanceTimersByTime((seconds - 1) * 1000)
         expect(exit).not.toHaveBeenCalled()
         jest.advanceTimersByTime(1000)
         expect(exit).toHaveBeenCalledWith(0)
